@@ -6,7 +6,7 @@ data.
 
 ## Dependencies
 
-- GCC (gcc and gfortran)
+- <mark> GCC (gcc and gfortran)</mark>
 - Python.h (python-dev or python-devel)
 - Python-TK (python-tk)
 - HDF5 libraries (libhdf5-dev)
@@ -21,9 +21,9 @@ the repository and install following next steps:
 ```
 conda create -n schain-proc python=3.6
 conda activate schain-proc
-pip install pip==23.3.1
+pip install pip==21.3.1
 pip install "setuptools<60"
-pip install "numpy<1.24"
+pip install numpy==1.19.5
 pip install -e .
 ```
 
@@ -42,9 +42,9 @@ pip install zmq
 pip install matplotlib
 pip install scipy
 pip install digital_rf==2.6.7
-pip install cartopy
 pip install mysql-connector-python
 pip install pandas
+conda install -c conda-forge cartopy=0.18.0
 ```
 
 ## Example
@@ -62,8 +62,8 @@ prj = Project()
 read_unit = prj.addReadUnit(
     datatype='Spectra',
     path='/path/to/pdata/',
-    startDate='2014/01/31',
-    endDate='2014/03/31',
+    startDate='2026/01/01',
+    endDate='2026/01/01',
     startTime='00:00:00',
     endTime='23:59:59',
     online=0,
