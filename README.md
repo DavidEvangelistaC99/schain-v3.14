@@ -99,8 +99,7 @@ prj.start()
 
 ```
 
-
-Here you can find an script to read Spectra data (.pdata), remove dc and plot
+Also an script to read Spectra data (.pdata), remove dc and plot
 self-spectra & RTI:
 
 ```python
