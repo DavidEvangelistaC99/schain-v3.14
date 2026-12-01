@@ -3970,6 +3970,9 @@ class WeatherRadar(Operation):
         Numerator     = ((4*numpy.pi)**3 * aL**2 * 16 *numpy.log(2)*(10**18))
         Denominator   = (Pt *(10**(Gt/10.0))*(10**(Gr/10.0))*(10**(Glna/10.0))* lambda_**2 * SPEED_OF_LIGHT * tauW * numpy.pi*thetaT*thetaR)
         self.RadarConstant = Numerator/Denominator
+
+        print('RadarConstant: ', self.RadarConstant)
+
         self.variableList  = variableList
         if self.variableList== None:
             self.variableList= ['Z','D','R','P']
@@ -4037,6 +4040,8 @@ class WeatherRadar(Operation):
 
             #    self.Z_radar[:,R] = self.n_radar[:,R]* self.lambda_**4/( numpy.pi**5 * self.Km**2)
 
+            # Radar Constant
+            # 60558341.72401785 
             self.n_radar[:,:] = self.RadarConstant*Pr[:,:]* (self.Range[:,:]*(10**3))**2
             self.Z_radar[:,:] = self.n_radar[:,:]* self.lambda_**4/( numpy.pi**5 * self.Km**2)
             
