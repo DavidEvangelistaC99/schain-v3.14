@@ -6,7 +6,7 @@ data.
 
 ## Dependencies
 
-- <mark> GCC (gcc and gfortran)</mark>
+- <mark> GCC (gcc 13.3.0  and gfortran 9.5.0)</mark>
 - Python.h (python-dev or python-devel)
 - Python-TK (python-tk)
 - HDF5 libraries (libhdf5-dev)
@@ -15,8 +15,8 @@ data.
 
 ### From source
 
-First, ensure that you have the above-listed dependencies installed, then clone
-the repository and install following next steps:
+First, ensure that you have the above-listed dependencies installed, then <mark>clone
+the repository</mark> and follow next steps:
 
 ```
 conda create -n schain-proc python=3.6
