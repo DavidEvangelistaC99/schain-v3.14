@@ -19,18 +19,12 @@ First, ensure that you have the above-listed dependencies installed, then <mark>
 the repository</mark> and follow next steps:
 
 ```
-conda create -n schain-proc python=3.6
-conda activate schain-proc
+conda create -n meteors python=3.6
+conda activate meteors
 pip install pip==21.3.1
 pip install "setuptools<60"
 pip install numpy==1.19.5
 pip install -e .
-```
-
-Alternative:
-
-```
-python setup.py develop
 ```
 
 Next:
@@ -41,9 +35,6 @@ pip install zmq
 pip install matplotlib
 pip install scipy
 pip install digital_rf==2.6.7
-pip install mysql-connector-python
-pip install pandas
-conda install -c conda-forge cartopy=0.18.0
 ```
 
 ## Example
