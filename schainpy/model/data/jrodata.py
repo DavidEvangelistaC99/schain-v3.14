@@ -76,8 +76,6 @@ def hildebrand_sekhon(data, navg):
     """
 
     sortdata = numpy.sort(data, axis=None)
-    #print(numpy.shape(data))
-    #exit()
     '''
     lenOfData = len(sortdata)
     nums_min = lenOfData*0.2
@@ -123,7 +121,6 @@ class Beam:
 class GenericData(object):
 
     flagNoData = True
-    blockReader = False
 
     def copy(self, inputObj=None):
 
@@ -197,11 +194,7 @@ class JROData(GenericData):
 
     def __str__(self):
 
-        try:
-            dt = self.datatime
-        except:
-            dt = 'None'
-        return '{} - {}'.format(self.type, dt)
+        return '{} - {}'.format(self.type, self.datatime())
 
     def getNoise(self):
 
@@ -253,7 +246,7 @@ class JROData(GenericData):
 
     def getFmaxTimeResponse(self):
 
-        period = (10 ** -6) * self.getDeltaH() / (0.15)
+        period = (10**-6) * self.getDeltaH() / (0.15)
 
         PRF = 1. / (period * self.nCohInt)
 
@@ -280,13 +273,13 @@ class JROData(GenericData):
         '''
         '''
         return self.radarControllerHeaderObj.ippSeconds
-
+    
     @ippSeconds.setter
     def ippSeconds(self, ippSeconds):
         '''
         '''
         self.radarControllerHeaderObj.ippSeconds = ippSeconds
-
+    
     @property
     def code(self):
         '''
@@ -345,10 +338,10 @@ class JROData(GenericData):
 
 class Voltage(JROData):
 
-    dataPP_POW = None
-    dataPP_DOP = None
+    dataPP_POW   = None
+    dataPP_DOP   = None
     dataPP_WIDTH = None
-    dataPP_SNR = None
+    dataPP_SNR   = None
 
     def __init__(self):
         '''
@@ -377,7 +370,7 @@ class Voltage(JROData):
         self.flagShiftFFT = False
         self.flagDataAsBlock = False  # Asumo que la data es leida perfil a perfil
         self.profileIndex = 0
-        self.metadata_list = ['type', 'heightList', 'timeZone', 'nProfiles', 'channelList', 'nCohInt',
+        self.metadata_list = ['type', 'heightList', 'timeZone', 'nProfiles', 'channelList', 'nCohInt', 
             'code', 'nCode', 'nBaud', 'ippSeconds', 'ipp']
 
     def getNoisebyHildebrand(self, channel=None):
@@ -445,10 +438,6 @@ class Spectra(JROData):
         self.data_dc = None
         self.data_spc = None
         self.data_cspc = None
-        # JULIA processing
-        self.data_diffcspc = 0
-        self.nDiffIncohInt = 0
-        # JULIA processing
         self.useLocalTime = True
         self.radarControllerHeaderObj = RadarControllerHeader()
         self.systemHeaderObj = SystemHeader()
@@ -472,10 +461,8 @@ class Spectra(JROData):
         self.ippFactor = 1
         self.beacon_heiIndexList = []
         self.noise_estimation = None
-        self.spc_noise = None
-        self.metadata_list = ['type', 'heightList', 'timeZone', 'pairsList', 'channelList', 'nCohInt',
-            'code', 'nCode', 'nBaud', 'ippSeconds', 'ipp', 'nIncohInt', 'nFFTPoints', 'nProfiles', 'flagDecodeData']
-        
+        self.metadata_list = ['type', 'heightList', 'timeZone', 'pairsList', 'channelList', 'nCohInt', 
+            'code', 'nCode', 'nBaud', 'ippSeconds', 'ipp','nIncohInt', 'nFFTPoints', 'nProfiles']
 
     def getNoisebyHildebrand(self, xmin_index=None, xmax_index=None, ymin_index=None, ymax_index=None):
         """
@@ -496,10 +483,7 @@ class Spectra(JROData):
 
     def getNoise(self, xmin_index=None, xmax_index=None, ymin_index=None, ymax_index=None):
 
-        if self.spc_noise is not None:
-            # this was estimated by getNoise Operation defined in jroproc_parameters.py
-            return self.spc_noise
-        elif self.noise_estimation is not None:
+        if self.noise_estimation is not None:
             # this was estimated by getNoise Operation defined in jroproc_spectra.py
             return self.noise_estimation
         else:
@@ -517,14 +501,14 @@ class Spectra(JROData):
     def getAcfRange(self, extrapoints=0):
 
         deltafreq = 10. / (self.getFmax() / (self.nFFTPoints * self.ippFactor))
-        freqrange = deltafreq * (numpy.arange(self.nFFTPoints + extrapoints) - self.nFFTPoints / 2.) - deltafreq / 2
+        freqrange = deltafreq * (numpy.arange(self.nFFTPoints + extrapoints) -self.nFFTPoints / 2.) - deltafreq / 2
 
         return freqrange
 
     def getFreqRange(self, extrapoints=0):
 
         deltafreq = self.getFmax() / (self.nFFTPoints * self.ippFactor)
-        freqrange = deltafreq * (numpy.arange(self.nFFTPoints + extrapoints) - self.nFFTPoints / 2.) - deltafreq / 2
+        freqrange = deltafreq * (numpy.arange(self.nFFTPoints + extrapoints) -self.nFFTPoints / 2.) - deltafreq / 2
 
         return freqrange
 
@@ -534,7 +518,7 @@ class Spectra(JROData):
         velrange = deltav * (numpy.arange(self.nFFTPoints + extrapoints) - self.nFFTPoints / 2.)
 
         if self.nmodes:
-            return velrange / self.nmodes
+            return velrange/self.nmodes
         else:
             return velrange
 
@@ -554,8 +538,8 @@ class Spectra(JROData):
         pwcode = 1
 
         if self.flagDecodeData:
-            pwcode = numpy.sum(numpy.abs(self.code[0]) ** 2)
-        # normFactor = min(self.nFFTPoints,self.nProfiles)*self.nIncohInt*self.nCohInt*pwcode*self.windowOfFilter
+            pwcode = numpy.sum(self.code[0]**2)
+        #normFactor = min(self.nFFTPoints,self.nProfiles)*self.nIncohInt*self.nCohInt*pwcode*self.windowOfFilter
         normFactor = self.nProfiles * self.nIncohInt * self.nCohInt * pwcode * self.windowOfFilter
 
         return normFactor
@@ -581,7 +565,7 @@ class Spectra(JROData):
 
         timeInterval = self.ippSeconds * self.nCohInt * self.nIncohInt * self.nProfiles * self.ippFactor
         if self.nmodes:
-            return self.nmodes * timeInterval
+            return self.nmodes*timeInterval
         else:
             return timeInterval
 
@@ -627,7 +611,7 @@ class Spectra(JROData):
         print("This property should not be initialized")
 
         return
-
+    
     noise = property(getNoise, setValue, "I'm the 'nHeights' property.")
 
 
@@ -653,7 +637,7 @@ class SpectraHeis(Spectra):
     def normFactor(self):
         pwcode = 1
         if self.flagDecodeData:
-            pwcode = numpy.sum(numpy.abs(self.code[0]) ** 2)
+            pwcode = numpy.sum(self.code[0]**2)
 
         normFactor = self.nIncohInt * self.nCohInt * pwcode
 
@@ -724,7 +708,7 @@ class Fits(JROData):
         return self.ipp_sec
 
     noise = property(getNoise, "I'm the 'nHeights' property.")
-
+    
 
 class Correlation(JROData):
 
@@ -784,7 +768,7 @@ class Correlation(JROData):
             xx = numpy.zeros([4, 4])
 
             for fil in range(4):
-                xx[fil, :] = vel[fil] ** numpy.asarray(list(range(4)))
+                xx[fil, :] = vel[fil]**numpy.asarray(list(range(4)))
 
             xx_inv = numpy.linalg.inv(xx)
             xx_aux = xx_inv[0, :]
@@ -872,11 +856,6 @@ class Parameters(Spectra):
     nAvg = None
     noise_estimation = None
     GauSPC = None  # Fit gaussian SPC
-    spc_noise = None
-    avg_output = None    # for 150Km processing
-    data_graph = None    # for 150Km processing
-    #
-    
 
     def __init__(self):
         '''
@@ -886,13 +865,7 @@ class Parameters(Spectra):
         self.systemHeaderObj = SystemHeader()
         self.type = "Parameters"
         self.timeZone = 0
-        self.ippFactor = 1
-        # JULIA processing
-        self.diffcspectra = None
-        self.nDiffIncohInt = None
-        self.ccfpar = None             
-        # JULIA processing
-        
+
     def getTimeRange1(self, interval):
 
         datatime = []
@@ -916,12 +889,17 @@ class Parameters(Spectra):
         else:
             return self.paramInterval
 
-
     def setValue(self, value):
 
         print("This property should not be initialized")
 
         return
+
+    def getNoise(self):
+
+        return self.spc_noise
+
+    noise = property(getNoise, setValue, "I'm the 'Noise' property.")
 
 
 class PlotterData(object):
@@ -931,6 +909,7 @@ class PlotterData(object):
 
     MAXNUMX = 200
     MAXNUMY = 200
+    acum = 0
 
     def __init__(self, code, exp_code, localtime=True):
 
@@ -982,16 +961,70 @@ class PlotterData(object):
             return self.data[self.min_time][key].shape
         return (0,)
 
+    def get_tsamp(self):
+        #Cada perfil 0.002
+        exp_2016={'IPP':1,'nCohInt':2,'bloques':400}
+        exp_2022={'IPP':3,'nCohInt':4,'bloques':1000}
+        exp_julia={'IPP':5,'nCohInt':1,'bloques':150}
+        exp_2023_meteors = {'IPP':1,'nCohInt':10,'bloques':2500}
+        exp_2023_head = {'IPP':1,'nCohInt':1,'bloques':2500}
+        exp_2024 = {'IPP':1,'nCohInt':4,'bloques':800}
+
+        exp_julia_2023 = {'IPP':5,'nCohInt':1,'bloques':150}
+
+
+        x=exp_2024
+
+
+        IPP         =x['IPP']
+        nCohInt     =x['nCohInt']
+        n_bloques   =x['bloques']
+
+
+        n_perfiles=100
+
+        
+        self.tsamp=IPP/n_bloques*nCohInt*n_perfiles
+ 
+        
+        return self.tsamp
+        
     def update(self, data, tm, meta={}):
         '''
         Update data object with new dataOut
-        '''
+    '''      
 
-        self.data[tm] = data
+        tsamp=self.get_tsamp()
+
+  
+       
+
+        if tm in self.data:
         
-        for key, value in meta.items():
-            setattr(self, key, value)
+            self.acum=self.acum+tsamp
 
+            self.data[self.acum] = data
+
+            #data['rti'] = [....]
+            #data['noise'] = [....]
+            #data['coh'] = [....]
+
+            #self.data[tm] = data
+            
+           #print("Aumentando tiempo a {}".format(self.acum))
+
+        else:
+
+            self.data[tm]=  data
+            self.acum=tm
+            
+            #print("Se insertò una nueva marca de tiempo..{}".format(tm))
+
+        
+
+        for key, value in meta.items():
+ 
+            setattr(self, key, value)
     def normalize_heights(self):
         '''
         Ensure same-dimension of the data for different heighList
@@ -1022,13 +1055,13 @@ class PlotterData(object):
 
         meta = {}
         meta['xrange'] = []
-        dy = int(len(self.yrange) / self.MAXNUMY) + 1
+        dy = int(len(self.yrange)/self.MAXNUMY) + 1
         tmp = self.data[tm][self.key]
         shape = tmp.shape
         if len(shape) == 2:
             data = self.roundFloats(self.data[tm][self.key][::, ::dy].tolist())
         elif len(shape) == 3:
-            dx = int(self.data[tm][self.key].shape[1] / self.MAXNUMX) + 1
+            dx = int(self.data[tm][self.key].shape[1]/self.MAXNUMX) + 1
             data = self.roundFloats(
                 self.data[tm][self.key][::, ::dx, ::dy].tolist())
             meta['xrange'] = self.roundFloats(self.xrange[2][::dx].tolist())

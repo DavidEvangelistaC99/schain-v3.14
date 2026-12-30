@@ -4,6 +4,7 @@ Created on Jul 2, 2014
 @author: roj-idl71
 """
 import os
+import re
 import sys
 import glob
 import time
@@ -13,6 +14,8 @@ import inspect
 import time
 import datetime
 import zmq
+# from watchdog import Observer
+# from watchdog.events import FileCreatedEvent
 
 from schainpy.model.proc.jroproc_base import Operation, MPDecorator
 from schainpy.model.data.jroheaderIO import PROCFLAG, BasicHeader, SystemHeader, RadarControllerHeader, ProcessingHeader
@@ -21,6 +24,9 @@ from schainpy.utils import log
 import schainpy.admin
 
 LOCALTIME = True
+RE_JROFILE = r"(?P<optchar>[dDpP]{1})(?P<year>[0-9]{4})(?P<doy>[0-9]{3})(?P<set>[0-9]{3})\.(?P<ext>[^.]+)"
+RE_JROSUBDIR = r"(?P<optchar>[dDpP]{1})(?P<year>[0-9]{4})(?P<doy>[0-9]{3})"
+
 DT_DIRECTIVES = {
     '%Y': 4,
     '%y': 2,
@@ -78,7 +84,6 @@ def isFileInEpoch(filename, startUTSeconds, endUTSeconds):
     basicHeaderObj = BasicHeader(LOCALTIME)
 
     try:
-
         fp = open(filename, 'rb')
     except IOError:
         print("The file %s can't be opened" % (filename))
@@ -141,7 +146,6 @@ def isFileInTimeRange(filename, startDate, endDate, startTime, endTime):
 
     firstBasicHeaderObj = BasicHeader(LOCALTIME)
     systemHeaderObj = SystemHeader()
-
     radarControllerHeaderObj = RadarControllerHeader()
     processingHeaderObj = ProcessingHeader()
 
@@ -196,7 +200,7 @@ def isFileInTimeRange(filename, startDate, endDate, startTime, endTime):
 
     # If endTime < startTime then endTime belongs to the next day
 
-    # <<<<<<<<<<<o                            o>>>>>>>>>>>
+    #<<<<<<<<<<<o                            o>>>>>>>>>>>
     #-----------o----------------------------o-----------
     #        endTime                    startTime
 
@@ -386,7 +390,7 @@ def isRadarFolder(folder):
 
 
 def isRadarFile(file):
-    try:
+    try:        
         year = int(file[1:5])
         doy = int(file[5:8])
         set = int(file[8:11])
@@ -397,10 +401,10 @@ def isRadarFile(file):
 
 
 def getDateFromRadarFile(file):
-    try:
+    try:    
         year = int(file[1:5])
         doy = int(file[5:8])
-        set = int(file[8:11])
+        set = int(file[8:11])    
     except:
         return None
 
@@ -419,12 +423,87 @@ def getDateFromRadarFolder(folder):
     return thisDate
 
 def parse_format(s, fmt):
-
+    
     for i in range(fmt.count('%')):
         x = fmt.index('%')
-        d = DT_DIRECTIVES[fmt[x:x + 2]]
-        fmt = fmt.replace(fmt[x:x + 2], s[x:x + d])
+        d = DT_DIRECTIVES[fmt[x:x+2]]
+        fmt = fmt.replace(fmt[x:x+2], s[x:x+d])
     return fmt
+
+class FileHandler(object):
+    """
+    """
+
+    def __init__(self, path, file_pattern, folder_pattern=None, startDate=None, endDate=None, expLabel='', online=True):
+        """
+        """
+
+        if folder_pattern is None:
+            self.re_folder = False
+        else:
+            self.re_folder = re.compile("^" + folder_pattern + "$")
+
+        self.re_file = re.compile("^" + file_pattern + "$")
+        self.path = path
+        self.startDate = startDate
+        self.endDate = endDate
+        self.online = online
+        self.expLabel = expLabel
+        self.size = 0
+
+    def check_date(self, pattern, filename):
+        """
+        """
+
+        regex = pattern.match(filename)
+        if regex:
+            self.date_info = regex.groupdict()
+            if 'doy' in self.date_info:
+                dt = datetime.datetime(int(self.date_info['year']), 1, 1) + datetime.timedelta(int(self.date_info['doy'])-1)
+            elif 'timestamp' in self.date_info:
+                dt = datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=int(self.date_info['timestamp']))
+            else:
+                dt = datetime.datetime(int(self.date_info['year']), int(self.date_info['month']), int(self.date_info['day']))
+            if dt>=self.startDate and dt<=self.endDate:
+                self.datetime = dt
+                return True
+        return False
+    
+    def next_filename(self):
+        """
+        """
+        pass
+
+
+
+    def __iter__(self):
+        """
+        """
+        
+        if self.re_folder:
+            self.folders = [f for f in os.listdir(self.path) if os.path.isdir(os.path.join(self.path, f)) and self.re_folder.match(f)]
+            self.folders.sort()
+            if self.online:
+                self.folders = self.folders[-1:]
+        else:
+            self.folders = ['']
+        
+        for folder in self.folders:
+            if folder:
+                if not self.check_date(self.re_folder, folder):
+                    log.log('Skiping folder {}'.format(folder), 'Reading')
+                    continue
+            files = [f for f in os.listdir(os.path.join(self.path, folder, self.expLabel)) if self.re_file.match(f)]
+            files.sort()
+            if self.online:
+                yield os.path.join(self.path, folder, self.expLabel, files[-1])
+            else:
+                for filename in files:
+                    if self.check_date(self.re_file, filename):
+                        yield os.path.join(self.path, folder, self.expLabel, filename)
+                    else:
+                        log.log('Skiping file {}'.format(filename), 'Reading')
+                        continue
 
 class Reader(object):
 
@@ -464,7 +543,7 @@ class Reader(object):
     expLabel = ""
     online = False
     delay = 60
-    nTries = 3  # quantity tries
+    nTries = 12  # quantity tries
     nFiles = 3  # number of files for searching
     walk = True
     getblock = False
@@ -475,7 +554,6 @@ class Reader(object):
     warnings = True
     verbose = True
     server = None
-    topic = None
     format = None
     oneDDict = None
     twoDDict = None
@@ -487,7 +565,7 @@ class Reader(object):
 
     def run(self):
 
-        raise NotImplementedError
+        raise NotImplementedError    
 
     def getAllowedArgs(self):
         if hasattr(self, '__attrs__'):
@@ -499,19 +577,19 @@ class Reader(object):
 
         for key, value in kwargs.items():
             setattr(self, key, value)
-
+    
     def find_folders(self, path, startDate, endDate, folderfmt, last=False):
 
-        folders = [x for f in path.split(',')
+        folders = [x for f in path.split(',') 
                    for x in os.listdir(f) if os.path.isdir(os.path.join(f, x))]
         folders.sort()
 
         if last:
             folders = [folders[-1]]
 
-        for folder in folders:
-            try:
-                dt = datetime.datetime.strptime(parse_format(folder, folderfmt), folderfmt).date()
+        for folder in folders:            
+            try:                
+                dt = datetime.datetime.strptime(parse_format(folder, folderfmt), folderfmt).date()                
                 if dt >= startDate and dt <= endDate:
                     yield os.path.join(path, folder)
                 else:
@@ -520,44 +598,38 @@ class Reader(object):
                 log.log('Skiping folder {}'.format(folder), self.name)
                 continue
         return
-
-    def find_files(self, folders, ext, filefmt, startDate=None, endDate=None,
+    
+    def find_files(self, folders, ext, filefmt, startDate=None, endDate=None, 
                    expLabel='', last=False):
-
-        for path in folders:
-            files = glob.glob1(path+'/'+expLabel, '*{}'.format(ext))
+        
+        for path in folders:            
+            files = glob.glob1(os.path.join(path, expLabel), '*{}'.format(ext))
             files.sort()
             if last:
-                if files:
+                if files:                    
                     fo = files[-1]
-                    try:
+                    try:                
                         dt = datetime.datetime.strptime(parse_format(fo, filefmt), filefmt).date()
-                        yield os.path.join(path, expLabel, fo)
-                    except Exception as e:
+                        yield os.path.join(path, expLabel, fo)                            
+                    except Exception as e:                        
                         pass
                     return
                 else:
                     return
 
             for fo in files:
-                try:
-                    dt = datetime.datetime.strptime(parse_format(fo, filefmt), filefmt).date()
-                    #print(dt)
-                    #print(startDate)
-                    #print(endDate)
+                try:                
+                    dt = datetime.datetime.strptime(parse_format(fo, filefmt), filefmt).date()                
                     if dt >= startDate and dt <= endDate:
-
                         yield os.path.join(path, expLabel, fo)
-
                     else:
-
                         log.log('Skiping file {}'.format(fo), self.name)
                 except Exception as e:
                     log.log('Skiping file {}'.format(fo), self.name)
-                    continue
+                    continue        
 
     def searchFilesOffLine(self, path, startDate, endDate,
-                           expLabel, ext, walk,
+                           expLabel, ext, walk, 
                            filefmt, folderfmt):
         """Search files in offline mode for the given arguments
 
@@ -570,12 +642,12 @@ class Reader(object):
                 path, startDate, endDate, folderfmt)
         else:
             folders = path.split(',')
-
+        
         return self.find_files(
-            folders, ext, filefmt, startDate, endDate, expLabel)
+            folders, ext, filefmt, startDate, endDate, expLabel)        
 
     def searchFilesOnLine(self, path, startDate, endDate,
-                          expLabel, ext, walk,
+                          expLabel, ext, walk, 
                           filefmt, folderfmt):
         """Search for the last file of the last folder
 
@@ -588,54 +660,40 @@ class Reader(object):
         Return:
             generator with the full path of last filename
         """
-
+     
         if walk:
             folders = self.find_folders(
                 path, startDate, endDate, folderfmt, last=True)
         else:
             folders = path.split(',')
-
+        
         return self.find_files(
             folders, ext, filefmt, startDate, endDate, expLabel, last=True)
 
     def setNextFile(self):
         """Set the next file to be readed open it and parse de file header"""
 
-        #print("fp: ",self.fp)
         while True:
-
-            #print(self.fp)
             if self.fp != None:
-                self.fp.close()
+                self.fp.close()            
 
-                #print("setNextFile")
-                #print("BEFORE OPENING",self.filename)
             if self.online:
                 newFile = self.setNextFileOnline()
-
             else:
-
                 newFile = self.setNextFileOffline()
-
-                #print("newFile: ",newFile)
+            
             if not(newFile):
-
                 if self.online:
                     raise schainpy.admin.SchainError('Time to wait for new files reach')
                 else:
                     if self.fileIndex == -1:
-                        #print("OKK")
                         raise schainpy.admin.SchainWarning('No files found in the given path')
                     else:
-
                         raise schainpy.admin.SchainWarning('No more files to read')
-
+            
             if self.verifyFile(self.filename):
-
                 break
-
-        ##print("BEFORE OPENING",self.filename)
-
+        
         log.log('Opening file: %s' % self.filename, self.name)
 
         self.readFirstHeader()
@@ -648,16 +706,15 @@ class Reader(object):
             self.filename
             self.fp
             self.filesize
-
+        
         Return:
             boolean
 
         """
-
         nextFile = True
         nextDay = False
 
-        for nFiles in range(self.nFiles + 1):            
+        for nFiles in range(self.nFiles+1):            
             for nTries in range(self.nTries):
                 fullfilename, filename = self.checkForRealPath(nextFile, nextDay)
                 if fullfilename is not None:
@@ -667,18 +724,18 @@ class Reader(object):
                     self.name)
                 time.sleep(self.delay)
                 nextFile = False
-                continue
-
+                continue                
+            
             if fullfilename is not None:
                 break
-
-            #self.nTries = 1
-            nextFile = True
+            
+            self.nTries = 1
+            nextFile = True            
 
             if nFiles == (self.nFiles - 1):
                 log.log('Trying with next day...', self.name)
                 nextDay = True
-                self.nTries = 3
+                self.nTries = 3          
 
         if fullfilename:
             self.fileSize = os.path.getsize(fullfilename)
@@ -686,54 +743,57 @@ class Reader(object):
             self.flagIsNewFile = 1
             if self.fp != None:
                 self.fp.close()
-            #print(fullfilename)
             self.fp = self.open_file(fullfilename, self.open_mode)
-
             self.flagNoMoreFiles = 0
             self.fileIndex += 1
             return 1
-        else:
+        else:            
             return 0
-
+    
     def setNextFileOffline(self):
         """Open the next file to be readed in offline mode"""
-
+                
         try:
             filename = next(self.filenameList)
-            self.fileIndex += 1
+            self.fileIndex +=1
         except StopIteration:
             self.flagNoMoreFiles = 1
-            return 0
-        #print(self.fileIndex)
-        #print(filename)
+            return 0        
+
         self.filename = filename
         self.fileSize = os.path.getsize(filename)
         self.fp = self.open_file(filename, self.open_mode)
         self.flagIsNewFile = 1
 
         return 1
-
+    
     @staticmethod
     def isDateTimeInRange(dt, startDate, endDate, startTime, endTime):
         """Check if the given datetime is in range"""
+        
 
-        OneDay=False
-        if OneDay:
-            if startDate <= dt.date() <= endDate:
-                if startTime <= dt.time() <= endTime:
-                    return True
-            return False
-        else:
-            if datetime.datetime.combine(startDate, startTime) <= datetime.datetime.combine(dt.date(), dt.time()) <= datetime.datetime.combine(endDate, endTime):
-                return True
-            return False
+        time_init = datetime.datetime(startDate.year,startDate.month,startDate.day,
+                                      startTime.hour,startTime.minute,startTime.second)
+        
+        time_fin =  datetime.datetime(endDate.year,endDate.month,endDate.day,
+                                      endTime.hour,endTime.minute,endTime.second)
+        
 
+ 
+        # if startDate <= dt.date() <= endDate:
+        #     if startTime <= dt.time() <= endTime:
+        #         return True
+
+        if time_init <= dt <= time_fin:
+            return True
+        return False
+    
     def verifyFile(self, filename):
         """Check for a valid file
-
+        
         Arguments:
             filename -- full path filename
-
+        
         Return:
             boolean
         """
@@ -744,10 +804,9 @@ class Reader(object):
         """Check if the next file to be readed exists"""
 
         raise NotImplementedError
-
+    
     def readFirstHeader(self):
         """Parse the file header"""
-
 
         pass
 
@@ -788,7 +847,6 @@ class JRODataReader(Reader):
     firstHeaderSize = 0
     basicHeaderSize = 24
     __isFirstTimeOnline = 1
-    topic = ''
     filefmt = "*%Y%j***"
     folderfmt = "*%Y%j"
     __attrs__ = ['path', 'startDate', 'endDate', 'startTime', 'endTime', 'online', 'delay', 'walk']
@@ -818,8 +876,8 @@ class JRODataReader(Reader):
         Return:
             str -- fullpath of the file
         """
-
-
+        
+        
         if nextFile:
             self.set += 1
         if nextDay:
@@ -831,22 +889,14 @@ class JRODataReader(Reader):
             prefixFileList = ['d', 'D']
         elif self.ext.lower() == ".pdata":  # spectra
             prefixFileList = ['p', 'P']
-
-        ##############DP##############
-
-        elif self.ext.lower() == ".dat":  # dat
-            prefixFileList = ['z', 'Z']
-
-
-
-        ##############DP##############
+        
         # barrido por las combinaciones posibles
         for prefixDir in prefixDirList:
             thispath = self.path
             if prefixDir != None:
                 # formo el nombre del directorio xYYYYDDD (x=d o x=D)
                 if foldercounter == 0:
-                    thispath = os.path.join(self.path, "%s%04d%03d" % 
+                    thispath = os.path.join(self.path, "%s%04d%03d" %
                                             (prefixDir, self.year, self.doy))
                 else:
                     thispath = os.path.join(self.path, "%s%04d%03d_%02d" % (
@@ -859,9 +909,9 @@ class JRODataReader(Reader):
 
                 if os.path.exists(fullfilename):
                     return fullfilename, filename
-
-        return None, filename
-
+            
+        return None, filename    
+    
     def __waitNewBlock(self):
         """
         Return 1 si se encontro un nuevo bloque de datos, 0 de otra forma.
@@ -896,7 +946,6 @@ class JRODataReader(Reader):
                 return 0
 
             print("[Reading] Waiting %0.2f seconds for the next block, try %03d ..." % (self.delay, nTries + 1))
-            #print(self.filename)
             time.sleep(self.delay)
 
         return 0
@@ -904,9 +953,9 @@ class JRODataReader(Reader):
     def __setNewBlock(self):
 
         if self.fp == None:
-            return 0
-
-        if self.flagIsNewFile:
+            return 0 
+        
+        if self.flagIsNewFile:            
             self.lastUTTime = self.basicHeaderObj.utc
             return 1
 
@@ -919,12 +968,12 @@ class JRODataReader(Reader):
 
         currentSize = self.fileSize - self.fp.tell()
         neededSize = self.processingHeaderObj.blockSize + self.basicHeaderSize
-
+        
         if (currentSize >= neededSize):
             self.basicHeaderObj.read(self.fp)
             self.lastUTTime = self.basicHeaderObj.utc
             return 1
-
+       
         if self.__waitNewBlock():
             self.lastUTTime = self.basicHeaderObj.utc
             return 1
@@ -965,10 +1014,6 @@ class JRODataReader(Reader):
             print("[Reading] Block No. %d/%d -> %s" % (self.nReadBlocks,
                                                        self.processingHeaderObj.dataBlocksPerFile,
                                                        self.dataOut.datatime.ctime()))
-            #################DP#################
-            self.dataOut.TimeBlockDate=self.dataOut.datatime.ctime()
-            self.dataOut.TimeBlockSeconds=time.mktime(time.strptime(self.dataOut.datatime.ctime()))
-            #################DP#################
         return 1
 
     def readFirstHeader(self):
@@ -979,7 +1024,7 @@ class JRODataReader(Reader):
         self.processingHeaderObj.read(self.fp)
         self.firstHeaderSize = self.basicHeaderObj.size
 
-        datatype = int(numpy.log2((self.processingHeaderObj.processFlags & 
+        datatype = int(numpy.log2((self.processingHeaderObj.processFlags &
                                    PROCFLAG.DATATYPE_MASK)) - numpy.log2(PROCFLAG.DATATYPE_CHAR))
         if datatype == 0:
             datatype_str = numpy.dtype([('real', '<i1'), ('imag', '<i1')])
@@ -997,7 +1042,7 @@ class JRODataReader(Reader):
             raise ValueError('Data type was not defined')
 
         self.dtype = datatype_str
-        # self.ippSeconds = 2 * 1000 * self.radarControllerHeaderObj.ipp / self.c
+        #self.ippSeconds = 2 * 1000 * self.radarControllerHeaderObj.ipp / self.c
         self.fileSizeByHeader = self.processingHeaderObj.dataBlocksPerFile * self.processingHeaderObj.blockSize + \
             self.firstHeaderSize + self.basicHeaderSize * \
             (self.processingHeaderObj.dataBlocksPerFile - 1)
@@ -1014,10 +1059,10 @@ class JRODataReader(Reader):
         except IOError:
             log.error("File {} can't be opened".format(filename), self.name)
             return False
-
+        
         if self.online and self.waitDataBlock(0):
             pass
-
+            
         basicHeaderObj = BasicHeader(LOCALTIME)
         systemHeaderObj = SystemHeader()
         radarControllerHeaderObj = RadarControllerHeader()
@@ -1033,8 +1078,8 @@ class JRODataReader(Reader):
             flag = False
         if not self.online:
             dt1 = basicHeaderObj.datatime
-            pos = self.fileSize - processingHeaderObj.blockSize - 24
-            if pos < 0:
+            pos = self.fileSize-processingHeaderObj.blockSize-24
+            if pos<0:
                 flag = False
                 log.error('Invalid size for file: {}'.format(self.filename), self.name)
             else:
@@ -1044,7 +1089,7 @@ class JRODataReader(Reader):
             dt2 = basicHeaderObj.datatime
             if not self.isDateTimeInRange(dt1, self.startDate, self.endDate, self.startTime, self.endTime) and not \
                     self.isDateTimeInRange(dt2, self.startDate, self.endDate, self.startTime, self.endTime):
-                flag = False
+                flag = False            
 
         fp.close()
         return flag
@@ -1153,21 +1198,20 @@ class JRODataReader(Reader):
         return dateList
 
     def setup(self, **kwargs):
-
+        
         self.set_kwargs(**kwargs)
         if not self.ext.startswith('.'):
             self.ext = '.{}'.format(self.ext)
-
+        
         if self.server is not None:
             if 'tcp://' in self.server:
-                address = self.server
+                address = server
             else:
                 address = 'ipc:///tmp/%s' % self.server
             self.server = address
             self.context = zmq.Context()
-            self.receiver = self.context.socket(zmq.SUB)
+            self.receiver = self.context.socket(zmq.PULL)
             self.receiver.connect(self.server)
-            self.receiver.setsockopt(zmq.SUBSCRIBE, str.encode(str(self.topic)))
             time.sleep(0.5)
             print('[Starting] ReceiverData from {}'.format(self.server))
         else:
@@ -1180,36 +1224,36 @@ class JRODataReader(Reader):
 
                 for nTries in range(self.nTries):
                     fullpath = self.searchFilesOnLine(self.path, self.startDate,
-                        self.endDate, self.expLabel, self.ext, self.walk,
+                        self.endDate, self.expLabel, self.ext, self.walk, 
                         self.filefmt, self.folderfmt)
 
                     try:
                         fullpath = next(fullpath)
                     except:
                         fullpath = None
-
+                    
                     if fullpath:
                         break
 
                     log.warning(
                         'Waiting {} sec for a valid file in {}: try {} ...'.format(
-                            self.delay, self.path, nTries + 1),
+                            self.delay, self.path, nTries + 1), 
                         self.name)
                     time.sleep(self.delay)
 
                 if not(fullpath):
                     raise schainpy.admin.SchainError(
-                        'There isn\'t any valid file in {}'.format(self.path))
+                        'There isn\'t any valid file in {}'.format(self.path))                    
 
                 pathname, filename = os.path.split(fullpath)
                 self.year = int(filename[1:5])
                 self.doy = int(filename[5:8])
-                self.set = int(filename[8:11]) - 1
+                self.set = int(filename[8:11]) - 1                
             else:
                 log.log("Searching files in {}".format(self.path), self.name)
-                self.filenameList = self.searchFilesOffLine(self.path, self.startDate,
+                self.filenameList = self.searchFilesOffLine(self.path, self.startDate, 
                     self.endDate, self.expLabel, self.ext, self.walk, self.filefmt, self.folderfmt)
-
+            
             self.setNextFile()
 
         return
@@ -1230,7 +1274,7 @@ class JRODataReader(Reader):
         self.dataOut.useLocalTime = self.basicHeaderObj.useLocalTime
 
         self.dataOut.ippSeconds = self.radarControllerHeaderObj.ippSeconds / self.nTxs
-
+        
     def getFirstHeader(self):
 
         raise NotImplementedError
@@ -1263,8 +1307,8 @@ class JRODataReader(Reader):
         """
 
         Arguments:
-            path        :
-            startDate   :
+            path        : 
+            startDate   : 
             endDate     :
             startTime   :
             endTime     :
@@ -1296,11 +1340,7 @@ class JRODataReader(Reader):
         if self.server is None:
             self.getData()
         else:
-            try:
-                self.getFromServer()
-            except Exception as e:
-                log.warning('Invalid block...')                
-                self.dataOut.flagNoData = True
+            self.getFromServer()
 
 
 class JRODataWriter(Reader):
@@ -1337,7 +1377,7 @@ class JRODataWriter(Reader):
         dtype_width = get_dtype_width(dtype_index)
 
         return dtype_width
-
+    
     def getProcessFlags(self):
 
         processFlags = 0
@@ -1375,9 +1415,9 @@ class JRODataWriter(Reader):
 
         self.basicHeaderObj.size = self.basicHeaderSize  # bytes
         self.basicHeaderObj.version = self.versionFile
-        self.basicHeaderObj.dataBlock = self.nTotalBlocks
+        self.basicHeaderObj.dataBlock = self.nTotalBlocks        
         utc = numpy.floor(self.dataOut.utctime)
-        milisecond = (self.dataOut.utctime - utc) * 1000.0
+        milisecond = (self.dataOut.utctime - utc) * 1000.0        
         self.basicHeaderObj.utc = utc
         self.basicHeaderObj.miliSecond = milisecond
         self.basicHeaderObj.timeZone = self.dataOut.timeZone
@@ -1484,6 +1524,9 @@ class JRODataWriter(Reader):
         if self.fp != None:
             self.fp.close()
 
+        if not os.path.exists(path):
+            os.mkdir(path)
+
         timeTuple = time.localtime(self.dataOut.utctime)
         subfolder = 'd%4.4d%3.3d' % (timeTuple.tm_year, timeTuple.tm_yday)
 
@@ -1491,7 +1534,7 @@ class JRODataWriter(Reader):
         setFile = self.setFile
 
         if not(os.path.exists(fullpath)):
-            os.makedirs(fullpath)
+            os.mkdir(fullpath)
             setFile = -1  # inicializo mi contador de seteo
         else:
             filesList = os.listdir(fullpath)
@@ -1515,9 +1558,9 @@ class JRODataWriter(Reader):
         if self.dataOut.datatime.date() > self.fileDate:
             setFile = 0
             self.nTotalBlocks = 0
-
+        
         filen = '{}{:04d}{:03d}{:03d}{}'.format(
-                self.optchar, timeTuple.tm_year, timeTuple.tm_yday, setFile, ext)
+                self.optchar, timeTuple.tm_year, timeTuple.tm_yday, setFile, ext)        
 
         filename = os.path.join(path, subfolder, filen)
 
@@ -1565,11 +1608,11 @@ class JRODataWriter(Reader):
         self.ext = ext.lower()
 
         self.path = path
-
+        
         if set is None:
             self.setFile = -1
         else:
-            self.setFile = set - 1
+            self.setFile = set - 1        
 
         self.blocksPerFile = blocksPerFile
         self.profilesPerBlock = profilesPerBlock
@@ -1608,7 +1651,7 @@ class printInfo(Operation):
         Operation.__init__(self)
         self.__printInfo = True
 
-    def run(self, dataOut, headers=['systemHeaderObj', 'radarControllerHeaderObj', 'processingHeaderObj']):
+    def run(self, dataOut, headers = ['systemHeaderObj', 'radarControllerHeaderObj', 'processingHeaderObj']):
         if self.__printInfo == False:
             return
 

@@ -73,9 +73,7 @@ class ConfBase():
         '''
         '''
 
-        if format is not None:
-            self.parameters[name] = eval(format)(value)
-        elif isinstance(value, str) and re.search(r'(\d+/\d+/\d+)', value):
+        if isinstance(value, str) and re.search(r'(\d+/\d+/\d+)', value):
             self.parameters[name] = datetime.date(*[int(x) for x in value.split('/')])
         elif isinstance(value, str) and re.search(r'(\d+:\d+:\d+)', value):
             self.parameters[name] = datetime.time(*[int(x) for x in value.split(':')])
@@ -205,7 +203,7 @@ class ProcUnitConf(ConfBase):
 
     def removeOperation(self, id):
 
-        i = [1 if x.id == id else 0 for x in self.operations]
+        i = [1 if x.id==id else 0 for x in self.operations]
         self.operations.pop(i.index(1))
         
     def getOperation(self, id):
@@ -288,19 +286,19 @@ class ReadUnitConf(ProcUnitConf):
         self.parameters = {}
     
     def setup(self, project_id, id, name, datatype, err_queue, path='', startDate='', endDate='',
-              startTime='', endTime='', server=None, topic='', **kwargs):
+              startTime='', endTime='', server=None, **kwargs):
         
         if datatype == None and name == None:
             raise ValueError('datatype or name should be defined')
         if name == None:
             if 'Reader' in datatype:
                 name = datatype
-                datatype = name.replace('Reader', '')
+                datatype = name.replace('Reader','')
             else:
                 name = '{}Reader'.format(datatype)
         if datatype == None:
             if 'Reader' in name:
-                datatype = name.replace('Reader', '')
+                datatype = name.replace('Reader','')
             else:
                 datatype = name
                 name = '{}Reader'.format(name)
@@ -316,8 +314,6 @@ class ReadUnitConf(ProcUnitConf):
         self.addParameter(name='endDate', value=endDate)
         self.addParameter(name='startTime', value=startTime)
         self.addParameter(name='endTime', value=endTime)
-        self.addParameter(name='server', value=server)
-        self.addParameter(name='topic', value=topic)
 
         for key, value in kwargs.items():
             self.addParameter(name=key, value=value)
@@ -556,15 +552,8 @@ class Project(Process):
         for key in keys:
             conf = self.configurations[key]
             conf.createObjects()
-            if 'Reader' in str(conf):
-                reader = conf.object
-            else:
-                conf.object.reader = reader
             if conf.inputId is not None:
-                if isinstance(conf.inputId, list):
-                    conf.object.setInput([self.configurations[x].object for x in conf.inputId])
-                else:
-                    conf.object.setInput([self.configurations[conf.inputId].object])
+                conf.object.setInput(self.configurations[conf.inputId].object)
 
     def monitor(self):
 
@@ -583,7 +572,7 @@ class Project(Process):
             if '#_start_#' in msg:
                 procs += 1
             elif '#_end_#' in msg:
-                procs -= 1
+                procs -=1
             else:
                 err_msg = msg
             
@@ -628,7 +617,7 @@ class Project(Process):
                 subtitle += '[End time = %s]\n' % readUnitConfObj.parameters['endTime']
 
             a = Alarm(
-                modes=self.alarm,
+                modes=self.alarm, 
                 email=self.email,
                 message=message,
                 subject=subject,
@@ -667,4 +656,4 @@ class Project(Process):
         self.runProcs()
         log.success('{} Done (Time: {:4.2f}s)'.format(
             self.name,
-            time.time() - self.start_time), '')
+            time.time()-self.start_time), '')

@@ -52,13 +52,13 @@ EARTH_RADIUS = 6.3710e3
 def ll2xy(lat1, lon1, lat2, lon2):
 
     p = 0.017453292519943295
-    a = 0.5 - numpy.cos((lat2 - lat1) * p) / 2 + numpy.cos(lat1 * p) * \
+    a = 0.5 - numpy.cos((lat2 - lat1) * p)/2 + numpy.cos(lat1 * p) * \
         numpy.cos(lat2 * p) * (1 - numpy.cos((lon2 - lon1) * p)) / 2
     r = 12742 * numpy.arcsin(numpy.sqrt(a))
-    theta = numpy.arctan2(numpy.sin((lon2 - lon1) * p) * numpy.cos(lat2 * p), numpy.cos(lat1 * p)
-                          * numpy.sin(lat2 * p) - numpy.sin(lat1 * p) * numpy.cos(lat2 * p) * numpy.cos((lon2 - lon1) * p))
-    theta = -theta + numpy.pi / 2
-    return r * numpy.cos(theta), r * numpy.sin(theta)
+    theta = numpy.arctan2(numpy.sin((lon2-lon1)*p)*numpy.cos(lat2*p), numpy.cos(lat1*p)
+                          * numpy.sin(lat2*p)-numpy.sin(lat1*p)*numpy.cos(lat2*p)*numpy.cos((lon2-lon1)*p))
+    theta = -theta + numpy.pi/2
+    return r*numpy.cos(theta), r*numpy.sin(theta)
 
 
 def km2deg(km):
@@ -66,7 +66,7 @@ def km2deg(km):
     Convert distance in km to degrees
     '''
 
-    return numpy.rad2deg(km / EARTH_RADIUS)
+    return numpy.rad2deg(km/EARTH_RADIUS)
 
 
 def figpause(interval):
@@ -220,10 +220,6 @@ class Plot(Operation):
         self.zmin = kwargs.get('zmin', None)
         self.zmax = kwargs.get('zmax', None)
         self.zlimits = kwargs.get('zlimits', None)
-        self.xlimits = kwargs.get('xlimits', None)
-        self.xstep_given = kwargs.get('xstep_given', None)
-        self.ystep_given = kwargs.get('ystep_given', None)
-        self.autoxticks = kwargs.get('autoxticks', True)
         self.xmin = kwargs.get('xmin', None)
         self.xmax = kwargs.get('xmax', None)
         self.xrange = kwargs.get('xrange', 12)
@@ -275,7 +271,7 @@ class Plot(Operation):
 
         self.setup()
 
-        self.time_label = 'LT' if self.localtime else 'UTC'
+        self.time_label = 'LT' if self.localtime else 'UTC'        
 
         if self.width is None:
             self.width = 8
@@ -303,7 +299,6 @@ class Plot(Operation):
                 ax.firsttime = True
                 ax.index = 0
                 ax.press = None
-                ax.cbar = None
                 self.axes.append(ax)
                 if self.showprofile:
                     cax = self.__add_axes(ax, size=size, pad=pad)
@@ -381,6 +376,7 @@ class Plot(Operation):
         '''
         Set min and max values, labels, ticks and titles
         '''
+            
         for n, ax in enumerate(self.axes):
             if ax.firsttime:
                 if self.xaxis != 'time':
@@ -388,32 +384,30 @@ class Plot(Operation):
                     xmax = self.xmax
                 else:
                     xmin = self.tmin
-                    xmax = self.tmin + self.xrange * 60 * 60
+                    xmax = self.tmin + self.xrange*60*60
                     ax.xaxis.set_major_formatter(FuncFormatter(self.__fmtTime))
-                    ax.xaxis.set_major_locator(LinearLocator(int(self.xrange)+1))   # Time in hours
+                    ax.xaxis.set_major_locator(LinearLocator(9))
                 ymin = self.ymin if self.ymin is not None else numpy.nanmin(self.y[numpy.isfinite(self.y)])
                 ymax = self.ymax if self.ymax is not None else numpy.nanmax(self.y[numpy.isfinite(self.y)])
                 ax.set_facecolor(self.bgcolor)
                 if self.xscale:
                     ax.xaxis.set_major_formatter(FuncFormatter(
-                        lambda x, pos: '{0:g}'.format(x * self.xscale)))
+                        lambda x, pos: '{0:g}'.format(x*self.xscale)))
                 if self.yscale:
                     ax.yaxis.set_major_formatter(FuncFormatter(
-                        lambda x, pos: '{0:g}'.format(x * self.yscale)))
+                        lambda x, pos: '{0:g}'.format(x*self.yscale)))
                 if self.xlabel is not None:
                     ax.set_xlabel(self.xlabel)
                 if self.ylabel is not None:
                     ax.set_ylabel(self.ylabel)
                 if self.showprofile:
-                    if self.zlimits is not None:
-                        self.zmin, self.zmax = self.zlimits[n]
                     self.pf_axes[n].set_ylim(ymin, ymax)
                     self.pf_axes[n].set_xlim(self.zmin, self.zmax)
                     self.pf_axes[n].set_xlabel('dB')
-                    self.pf_axes[n].grid(True, axis='x')
+                    self.pf_axes[n].grid(b=True, axis='x')
                     [tick.set_visible(False)
                      for tick in self.pf_axes[n].get_yticklabels()]
-                if self.colorbar and ax.cbar == None:
+                if self.colorbar:
                     ax.cbar = plt.colorbar(
                         ax.plt, ax=ax, fraction=0.05, pad=0.02, aspect=10)
                     ax.cbar.ax.tick_params(labelsize=8)
@@ -422,7 +416,8 @@ class Plot(Operation):
                         ax.cbar.set_label(self.cb_label, size=8)
                     elif self.cb_labels:
                         ax.cbar.set_label(self.cb_labels[n], size=8)
-                
+                else:
+                    ax.cbar = None
                 ax.set_xlim(xmin, xmax)
                 ax.set_ylim(ymin, ymax)
                 ax.firsttime = False
@@ -451,11 +446,11 @@ class Plot(Operation):
         Reset axes for redraw plots
         '''
 
-        for ax in self.axes + self.pf_axes + self.cb_axes:
+        for ax in self.axes+self.pf_axes+self.cb_axes:
             ax.clear()
             ax.firsttime = True
-            #if hasattr(ax, 'cbar') and ax.cbar:
-                #ax.cbar.remove()
+            if hasattr(ax, 'cbar') and ax.cbar:
+                ax.cbar.remove()
 
     def __plot(self):
         '''
@@ -464,14 +459,14 @@ class Plot(Operation):
 
         self.plot()
         self.format()
-
+        
         for n, fig in enumerate(self.figures):
             if self.nrows == 0 or self.nplots == 0:
                 log.warning('No data', self.name)
                 fig.text(0.5, 0.5, 'No Data', fontsize='large', ha='center')
                 fig.canvas.manager.set_window_title(self.CODE)
                 continue
-
+            
             fig.canvas.manager.set_window_title('{} - {}'.format(self.title,
                                                                  self.getDateTime(self.data.max_time).strftime('%Y/%m/%d')))
             fig.canvas.draw()
@@ -481,7 +476,7 @@ class Plot(Operation):
 
             if self.save:
                 self.save_figure(n)
-
+        
         if self.server:
             self.send_to_server()
 
@@ -514,7 +509,7 @@ class Plot(Operation):
             figname = os.path.join(
                 self.save,
                 self.save_code,
-                '{}_{}.png'.format(
+                '{}_{}.png'.format(                
                     self.save_code,
                     self.getDateTime(self.data.max_time).strftime(
                         '%Y%m%d_%H%M%S'
@@ -528,7 +523,6 @@ class Plot(Operation):
 
         figname = os.path.join(
             self.save,
-            #self.save_code,
             '{}_{}.png'.format(
                 self.save_code,
                 self.getDateTime(self.data.min_time).strftime(
@@ -555,7 +549,7 @@ class Plot(Operation):
 
         self.sender_time = last_time
         
-        attrs = ['titles', 'zmin', 'zmax', 'tag', 'ymin', 'ymax', 'zlimits']
+        attrs = ['titles', 'zmin', 'zmax', 'tag', 'ymin', 'ymax']
         for attr in attrs:
             value = getattr(self, attr)
             if value:
@@ -610,7 +604,7 @@ class Plot(Operation):
         self.ncols: number of cols
         self.nplots: number of plots (channels or pairs)
         self.ylabel: label for Y axes
-        self.titles: list of axes title
+        self.titles: list of axes title 
 
         '''
         raise NotImplementedError
@@ -637,7 +631,7 @@ class Plot(Operation):
         '''
         Main plotting routine
         '''
-        
+
         if self.isConfig is False:
             self.__setup(**kwargs)
 
@@ -656,11 +650,11 @@ class Plot(Operation):
                 self.poll.register(self.socket, zmq.POLLIN)
 
         tm = getattr(dataOut, self.attr_time)
-
-        if self.data and 'time' in self.xaxis and (tm - self.tmin) >= self.xrange * 60 * 60:
+        
+        if self.data and 'time' in self.xaxis and (tm - self.tmin) >= self.xrange*60*60:
             self.save_time = tm
             self.__plot()
-            self.tmin += self.xrange * 60 * 60
+            self.tmin += self.xrange*60*60
             self.data.setup()
             self.clear_figures()
 
@@ -674,9 +668,9 @@ class Plot(Operation):
                 if self.xmin is None:
                     self.tmin = tm
                     self.xmin = dt.hour    
-                minutes = (self.xmin - int(self.xmin)) * 60
+                minutes = (self.xmin-int(self.xmin)) * 60
                 seconds = (minutes - int(minutes)) * 60
-                self.tmin = (dt.replace(hour=int(self.xmin), minute=int(minutes), second=int(seconds)) - 
+                self.tmin = (dt.replace(hour=int(self.xmin), minute=int(minutes), second=int(seconds)) -
                         datetime.datetime(1970, 1, 1)).total_seconds()
                 if self.localtime:
                     self.tmin += time.timezone
@@ -687,7 +681,7 @@ class Plot(Operation):
         if self.throttle == 0:
             self.__plot()
         else:
-            self.__throttle_plot(self.__plot)  # , coerce=coerce)
+            self.__throttle_plot(self.__plot)#, coerce=coerce)
 
     def close(self):
 
@@ -696,3 +690,4 @@ class Plot(Operation):
             self.__plot()
         if self.data and not self.data.flagNoData and self.pause:
             figpause(10)
+

@@ -6,68 +6,100 @@ data.
 
 ## Dependencies
 
-- GCC (gcc or gfortran)
+- <mark> GCC (gcc 13.3.0  and gfortran 9.5.0)</mark>
 - Python.h (python-dev or python-devel)
 - Python-TK (python-tk)
 - HDF5 libraries (libhdf5-dev)
 
 ## Installation
 
-To get started the easiest way to install it is through
-[PyPI](https://pypi.org/project/schainpy/) with pip. We strongly recommend to
-use an virtual environment like virtualenv or anaconda.
-
-```bash
-pip install schainpy
-```
-
 ### From source
 
-First, ensure that you have the above-listed dependencies installed, then clone
-the repository and install as normal python package:
+First, ensure that you have the above-listed dependencies installed, then <mark>clone
+the repository</mark> and follow next steps:
 
 ```
-conda create -n schain-v3.14 python=3.9
-conda activate schain-v3.14
+conda create -n schain-proc python=3.6
+conda activate schain-proc
+pip install pip==21.3.1
 pip install "setuptools<60"
+pip install numpy==1.19.5
 pip install -e .
 ```
 
+Alternative:
+
 ```
-pip install click
-pip install "numpy<1.24"
+python setup.py develop
+```
+
+Next:
+
+```
+pip install "click<8.2"
 pip install zmq
-pip install matplotlib==3.5.1
-pip install scipy==1.8.0
+pip install matplotlib
+pip install scipy
 pip install digital_rf==2.6.7
+pip install mysql-connector-python
+pip install pandas
+conda install -c conda-forge cartopy=0.18.0
 ```
-
-### Using Docker
-
-Download Dockerfile from the repository, and create a docker image:
-
-```bash
-docker build -t schain .
-```
-
-You can run a container using an xml file or a schain script also you need to
-mount a volume for the data input and for the output files/plots:
-
-```bash
-docker run -it --rm --volume /path/to/host/data:/data schain xml /data/test.xml
-docker run -it --rm --volume /path/to/host/data:/data --entrypoint /urs/local/bin/python schain /data/test.py
-```
-
-## CLI (command line interface)
-
-Signal Chain provides the following commands:
-
-- schainGUI: Open the GUI
-- schain: Signal chain command line
 
 ## Example
+Here you can find an script to read Voltage data (.r), applies coherent integration, spectra processing, incoherent integration and plot self-spectra, RTI & Noise:
 
-Here you can find an script to read Spectra data (.pdata), remove dc and plot
+```python
+#!/usr/bin/env python
+
+from schainpy.controller import Project
+
+prj = Project()
+
+read_unit = prj.addReadUnit(datatype='Voltage',
+                            path='/path/to/pdata/',
+                            startDate='2026/01/01',
+                            endDate='2026/01/01',
+                            startTime='00:00:00',
+                            endTime='23:59:59',
+                            delay=0,
+                            online=0,
+                            getByBlock=0,
+                            walk=1)
+
+proc_unit_1 = prj.addProcUnit(datatype='VoltageProc', inputId=read_unit.getId())
+
+op1 = proc_unit_1.addOperation(name='selectHeights')
+op1.addParameter(name='minHei', value='50.0', format='float')
+op1.addParameter(name='maxHei', value='200.0', format='float')
+
+op1 = proc_unit_1.addOperation(name='CohInt', optype='other')
+op1.addParameter(name='n', value=4, format='int')
+
+proc_unit_2 = prj.addProcUnit(datatype='SpectraProc', inputId=proc_unit_1.getId())
+proc_unit_2.addParameter(name='nProfiles', value='20', format='int')
+proc_unit_2.addParameter(name='nFFTPoints', value='20', format='int')
+
+op2 = proc_unit_2.addOperation(name='nIncohInt')
+op2.addParameter(name='n', value='45', format='float')
+
+op2 = proc_unit_2.addOperation(name='SpectraPlot')
+op2.addParameter(name='wintitle', value='SpectraPlot', format='str')
+op2.addParameter(name='save', value=plots, format='str')
+
+op2 = proc_unit_2.addOperation(name='RTIPlot')
+op2.addParameter(name='wintitle', value='RTIPlot', format='str')
+op2.addParameter(name='save', value=plots, format='str')
+
+op2 = proc_unit_2.addOperation(name='NoisePlot')
+op2.addParameter(name='wintitle', value='NoisePlot')
+op2.addParameter(name='save', value=plots)
+
+prj.start()
+
+```
+
+Also an script to read Spectra data (.pdata), remove dc and plot
 self-spectra & RTI:
 
 ```python
@@ -80,8 +112,8 @@ prj = Project()
 read_unit = prj.addReadUnit(
     datatype='Spectra',
     path='/path/to/pdata/',
-    startDate='2014/01/31',
-    endDate='2014/03/31',
+    startDate='2026/01/01',
+    endDate='2026/01/01',
     startTime='00:00:00',
     endTime='23:59:59',
     online=0,

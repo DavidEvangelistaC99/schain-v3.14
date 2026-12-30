@@ -4,7 +4,6 @@ must be used in plotting and writing operations to allow to run as an
 external process.
 '''
 
-import os
 import inspect
 import zmq
 import time
@@ -14,7 +13,6 @@ from threading import Thread
 from multiprocessing import Process, Queue
 from schainpy.utils import log
 
-QUEUE_SIZE = int(os.environ.get('QUEUE_MAX_SIZE', '10'))
 
 class ProcessingUnit(object):
     '''
@@ -22,7 +20,6 @@ class ProcessingUnit(object):
     '''
 
     proc_type = 'processing'
-    bypass = False
 
     def __init__(self):
 
@@ -30,19 +27,10 @@ class ProcessingUnit(object):
         self.dataOut = None
         self.isConfig = False
         self.operations = []
-        self.name = 'Test'
-        self.inputs = []
     
     def setInput(self, unit):
 
-        attr = 'dataIn'
-        for i, u in enumerate(unit):
-            if i==0:
-                self.dataIn = u.dataOut
-                self.inputs.append('dataIn')
-            else:
-                setattr(self, 'dataIn{}'.format(i), u.dataOut)
-                self.inputs.append('dataIn{}'.format(i))
+        self.dataIn = unit.dataOut
     
     def getAllowedArgs(self):
         if hasattr(self, '__attrs__'):
@@ -69,17 +57,9 @@ class ProcessingUnit(object):
 
         try:
             if self.dataIn is not None and self.dataIn.flagNoData and not self.dataIn.error:
-                if self.dataIn.runNextUnit:
-                    return not self.dataIn.isReady()
-                else:
-                    return self.dataIn.isReady()
-            elif self.dataIn is None or not self.dataIn.error:                
-                if 'Reader' in self.name and self.bypass:
-                    print('Skipping...reader')
-                    return self.dataOut.isReady()
-                
+                return self.dataIn.isReady()
+            elif self.dataIn is None or not self.dataIn.error:
                 self.run(**kwargs)
-                
             elif self.dataIn.error:
                 self.dataOut.error = self.dataIn.error
                 self.dataOut.flagNoData = True
@@ -94,23 +74,14 @@ class ProcessingUnit(object):
             self.dataOut.error = True
         
         for op, optype, opkwargs in self.operations:
-            aux = self.dataOut.copy()
             if optype == 'other' and not self.dataOut.flagNoData:
                 self.dataOut = op.run(self.dataOut, **opkwargs)
             elif optype == 'external' and not self.dataOut.flagNoData:
-                op.queue.put(aux)
-            elif optype == 'external' and self.dataOut.error:
-                op.queue.put(aux)
+                op.queue.put(self.dataOut)
+            elif optype == 'external' and self.dataOut.error:                        
+                op.queue.put(self.dataOut)
 
-        try:
-            if self.dataOut.runNextUnit:
-                runNextUnit = self.dataOut.runNextUnit
-            else:
-                runNextUnit = self.dataOut.isReady()
-        except:
-            runNextUnit = self.dataOut.isReady()
-
-        return 'Error' if self.dataOut.error else runNextUnit
+        return 'Error' if self.dataOut.error else self.dataOut.isReady()
 
     def setup(self):
 
@@ -198,13 +169,13 @@ def MPDecorator(BaseClass):
             self.op_type = 'external'
             self.name = BaseClass.__name__
             self.__doc__ = BaseClass.__doc__
-
+            
             if 'plot' in self.name.lower() and not self.name.endswith('_'):
                 self.name = '{}{}'.format(self.CODE.upper(), 'Plot')
             
             self.start_time = time.time()
             self.err_queue = args[3]
-            self.queue = Queue(maxsize=QUEUE_SIZE)
+            self.queue = Queue(maxsize=1)
             self.myrun = BaseClass.run
 
         def run(self):
@@ -227,6 +198,6 @@ def MPDecorator(BaseClass):
         def close(self):
 
             BaseClass.close(self)
-            log.success('Done...(Time:{:4.2f} secs)'.format(time.time() - self.start_time), self.name)
+            log.success('Done...(Time:{:4.2f} secs)'.format(time.time()-self.start_time), self.name)
 
     return MPClass

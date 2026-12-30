@@ -17,7 +17,7 @@ class HDFReader(Reader, ProcessingUnit):
 
     This unit reads HDF5 files created with `HDFWriter` operation contains
     by default two groups Data and Metadata all variables would be saved as `dataOut`
-    attributes.
+    attributes. 
     It is possible to read any HDF5 file by given the structure in the `description`
     parameter, also you can add extra values to metadata with the parameter `extras`.
 
@@ -37,10 +37,10 @@ class HDFReader(Reader, ProcessingUnit):
         Dictionary with the description of the HDF5 file
     extras : dict, optional
         Dictionary with extra metadata to be be added to `dataOut`
-
+    
     Examples
     --------
-
+    
     desc = {
         'Data': {
             'data_output': ['u', 'v', 'w'],
@@ -64,7 +64,7 @@ class HDFReader(Reader, ProcessingUnit):
     extras = {
         'timeZone': 300
     }
-
+    
     reader = project.addReadUnit(
         name='HDFReader',
         path='/path/to/files',
@@ -99,42 +99,42 @@ class HDFReader(Reader, ProcessingUnit):
 
         self.set_kwargs(**kwargs)
         if not self.ext.startswith('.'):
-            self.ext = '.{}'.format(self.ext)
+            self.ext = '.{}'.format(self.ext)            
 
         if self.online:
             log.log("Searching files in online mode...", self.name)
 
             for nTries in range(self.nTries):
                 fullpath = self.searchFilesOnLine(self.path, self.startDate,
-                    self.endDate, self.expLabel, self.ext, self.walk,
+                    self.endDate, self.expLabel, self.ext, self.walk, 
                     self.filefmt, self.folderfmt)
                 try:
                     fullpath = next(fullpath)
                 except:
                     fullpath = None
-
+                
                 if fullpath:
                     break
 
                 log.warning(
                     'Waiting {} sec for a valid file in {}: try {} ...'.format(
-                        self.delay, self.path, nTries + 1),
+                        self.delay, self.path, nTries + 1), 
                     self.name)
                 time.sleep(self.delay)
 
             if not(fullpath):
                 raise schainpy.admin.SchainError(
-                    'There isn\'t any valid file in {}'.format(self.path))
+                    'There isn\'t any valid file in {}'.format(self.path))                    
 
             pathname, filename = os.path.split(fullpath)
             self.year = int(filename[1:5])
             self.doy = int(filename[5:8])
-            self.set = int(filename[8:11]) - 1
+            self.set = int(filename[8:11]) - 1                
         else:
             log.log("Searching files in {}".format(self.path), self.name)
-            self.filenameList = self.searchFilesOffLine(self.path, self.startDate,
+            self.filenameList = self.searchFilesOffLine(self.path, self.startDate, 
                 self.endDate, self.expLabel, self.ext, self.walk, self.filefmt, self.folderfmt)
-
+        
         self.setNextFile()
 
         return
@@ -142,18 +142,18 @@ class HDFReader(Reader, ProcessingUnit):
     def readFirstHeader(self):
         '''Read metadata and data'''
 
-        self.__readMetadata()
+        self.__readMetadata()        
         self.__readData()
-        self.__setBlockList()     
-        # similar to master
+        self.__setBlockList()
+        
         if 'type' in self.meta:
-            self.dataOut = eval(self.meta['type'])()   
-        # similar to master
+            self.dataOut = eval(self.meta['type'])()
+        
         for attr in self.meta:
             setattr(self.dataOut, attr, self.meta[attr])
-
+        
         self.blockIndex = 0
-
+        
         return
 
     def __setBlockList(self):
@@ -184,13 +184,6 @@ class HDFReader(Reader, ProcessingUnit):
 
         self.blockList = ind
         self.blocksPerFile = len(ind)
-        # similar to master
-        if len(ind)==0:
-            print("[Reading] Block No. %d/%d -> %s [Skipping]" % (self.blockIndex,
-                                                                      self.blocksPerFile,
-                                                                      thisDatetime))
-            self.setNextFile()
-        # similar to master
         return
 
     def __readMetadata(self):
@@ -218,7 +211,7 @@ class HDFReader(Reader, ProcessingUnit):
     def __readData(self):
 
         data = {}
-
+        
         if self.description:
             for key, value in self.description['Data'].items():
                 if isinstance(value, str):
@@ -246,7 +239,7 @@ class HDFReader(Reader, ProcessingUnit):
                     array = numpy.array(array)
                 else:
                     log.warning('Unknown type: {}'.format(name))
-
+                
                 if name in self.description:
                     key = self.description[name]
                 else:
@@ -255,7 +248,7 @@ class HDFReader(Reader, ProcessingUnit):
 
         self.data = data
         return
-
+    
     def getData(self):
 
         for attr in self.data:
@@ -284,10 +277,7 @@ class HDFReader(Reader, ProcessingUnit):
             self.setNextFile()
 
         self.getData()
-        ''' # this block is missing in master.        
-        if 'type' in self.meta:
-            self.dataOut.type = self.meta['type'].decode('utf-8')
-        '''
+
         return
 
 @MPDecorator
@@ -297,8 +287,8 @@ class HDFWriter(Operation):
     The HDF5 file contains by default two groups Data and Metadata where
     you can save any `dataOut` attribute specified by `dataList` and `metadataList`
     parameters, data attributes are normaly time dependent where the metadata
-    are not.
-    It is possible to customize the structure of the HDF5 file with the
+    are not. 
+    It is possible to customize the structure of the HDF5 file with the 
     optional description parameter see the examples.
 
     Parameters:
@@ -315,10 +305,10 @@ class HDFWriter(Operation):
         If True the name of the files corresponds to the timestamp of the data
     description : dict, optional
         Dictionary with the desired description of the HDF5 file
-
+    
     Examples
     --------
-
+    
     desc = {
         'data_output': {'winds': ['z', 'w', 'v']},
         'utctime': 'timestamps',
@@ -338,7 +328,7 @@ class HDFWriter(Operation):
             'heightList': 'heights'
         }
     }
-
+    
     writer = proc_unit.addOperation(name='HDFWriter')
     writer.addParameter(name='path', value='/path/to/file')
     writer.addParameter(name='blocksPerFile', value='32')
@@ -355,39 +345,28 @@ class HDFWriter(Operation):
     setFile = None
     fp = None
     firsttime = True
-    # Configurations
+    #Configurations
     blocksPerFile = None
     blockIndex = None
     dataOut = None
-    # Data Arrays
+    #Data Arrays
     dataList = None
     metadataList = None
     currentDay = None
     lastTime = None
 
     def __init__(self):
-
+        
         Operation.__init__(self)
         return
 
-    def set_kwargs(self, **kwargs):
-
-        for key, value in kwargs.items():
-            setattr(self, key, value)
-
-    def set_kwargs_obj(self, obj, **kwargs):
-
-        for key, value in kwargs.items():
-            setattr(obj, key, value)
-
-    def setup(self, path=None, blocksPerFile=10, metadataList=None, dataList=None, setType=None, description=None, **kwargs):
+    def setup(self, path=None, blocksPerFile=10, metadataList=None, dataList=None, setType=None, description=None):
         self.path = path
         self.blocksPerFile = blocksPerFile
         self.metadataList = metadataList
         self.dataList = [s.strip() for s in dataList]
         self.setType = setType
         self.description = description
-        self.set_kwargs(**kwargs)        
 
         if self.metadataList is None:
             self.metadataList = self.dataOut.metadata_list
@@ -406,16 +385,14 @@ class HDFWriter(Operation):
 
             if dataAux is None:
                 continue
-            elif isinstance(dataAux, (int, float, numpy.integer, numpy.float32)):
+            elif isinstance(dataAux, (int, float, numpy.integer, numpy.float)):
                 dsDict['nDim'] = 0
             else:
-                if self.uniqueChannel: #Creates extra dimension to avoid the creation of multiple channels
-                    dataAux = numpy.expand_dims(dataAux, axis=0)
                 dsDict['nDim'] = len(dataAux.shape)
                 dsDict['shape'] = dataAux.shape
                 dsDict['dsNumber'] = dataAux.shape[0]
                 dsDict['dtype'] = dataAux.dtype
-
+            
             dsList.append(dsDict)
 
         self.dsList = dsList
@@ -430,14 +407,14 @@ class HDFWriter(Operation):
             self.lastTime = currentTime
             self.currentDay = dataDay
             return False
-
+        
         timeDiff = currentTime - self.lastTime
 
-        # Si el dia es diferente o si la diferencia entre un dato y otro supera la hora
+        #Si el dia es diferente o si la diferencia entre un dato y otro supera la hora
         if dataDay != self.currentDay:
             self.currentDay = dataDay
             return True
-        elif timeDiff > 3 * 60 * 60:
+        elif timeDiff > 3*60*60:
             self.lastTime = currentTime
             return True
         else:
@@ -445,49 +422,48 @@ class HDFWriter(Operation):
             return False
 
     def run(self, dataOut, path, blocksPerFile=10, metadataList=None,
-            dataList=[], setType=None, description={}, **kwargs):
+            dataList=[], setType=None, description={}):
 
         self.dataOut = dataOut
-        self.set_kwargs_obj(self.dataOut, **kwargs)
         if not(self.isConfig):
-            self.setup(path=path, blocksPerFile=blocksPerFile,
+            self.setup(path=path, blocksPerFile=blocksPerFile, 
                        metadataList=metadataList, dataList=dataList,
-                       setType=setType, description=description, **kwargs)
+                       setType=setType, description=description)
 
             self.isConfig = True
             self.setNextFile()
 
         self.putData()
         return
-
+        
     def setNextFile(self):
-
+        
         ext = self.ext
         path = self.path
         setFile = self.setFile
 
         timeTuple = time.localtime(self.dataOut.utctime)
-        subfolder = 'd%4.4d%3.3d' % (timeTuple.tm_year, timeTuple.tm_yday)
+        subfolder = 'd%4.4d%3.3d' % (timeTuple.tm_year,timeTuple.tm_yday)
         fullpath = os.path.join(path, subfolder)
 
         if os.path.exists(fullpath):
             filesList = os.listdir(fullpath)
             filesList = [k for k in filesList if k.startswith(self.optchar)]
-            if len(filesList) > 0:
+            if len( filesList ) > 0:
                 filesList = sorted(filesList, key=str.lower)
                 filen = filesList[-1]
                 # el filename debera tener el siguiente formato
                 # 0 1234 567 89A BCDE (hex)
                 # x YYYY DDD SSS .ext
                 if isNumber(filen[8:11]):
-                    setFile = int(filen[8:11])  # inicializo mi contador de seteo al seteo del ultimo file
+                    setFile = int(filen[8:11]) #inicializo mi contador de seteo al seteo del ultimo file
                 else:
                     setFile = -1
             else:
-                setFile = -1  # inicializo mi contador de seteo
+                setFile = -1 #inicializo mi contador de seteo
         else:
             os.makedirs(fullpath)
-            setFile = -1  # inicializo mi contador de seteo
+            setFile = -1 #inicializo mi contador de seteo
 
         if self.setType is None:
             setFile += 1
@@ -495,22 +471,22 @@ class HDFWriter(Operation):
                                            timeTuple.tm_year,
                                            timeTuple.tm_yday,
                                            setFile,
-                                           ext)
+                                           ext )
         else:
-            setFile = timeTuple.tm_hour * 60 + timeTuple.tm_min
+            setFile = timeTuple.tm_hour*60+timeTuple.tm_min
             file = '%s%4.4d%3.3d%04d%s' % (self.optchar,
                                            timeTuple.tm_year,
                                            timeTuple.tm_yday,
                                            setFile,
-                                           ext)
+                                           ext )
 
-        self.filename = os.path.join(path, subfolder, file)
+        self.filename = os.path.join( path, subfolder, file )
 
-        # Setting HDF5 File
+        #Setting HDF5 File
         self.fp = h5py.File(self.filename, 'w')
-        # write metadata
+        #write metadata
         self.writeMetadata(self.fp)
-        # Write data
+        #Write data
         self.writeData(self.fp)
 
     def getLabel(self, name, x=None):
@@ -532,25 +508,23 @@ class HDFWriter(Operation):
                         return key
             return name
         else:
-            if 'Data' in self.description:
-                data = self.description['Data']
-                if 'Metadata' in self.description:
-                    data.update(self.description['Metadata'])
+            if 'Metadata' in self.description:
+                meta = self.description['Metadata']
             else:
-                data = self.description
-            if name in data:
-                if isinstance(data[name], list):
-                    return data[name][x]
-                elif isinstance(data[name], dict):
-                    for key, value in data[name].items():
+                meta = self.description
+            if name in meta:
+                if isinstance(meta[name], list):
+                    return meta[name][x]
+                elif isinstance(meta[name], dict):
+                    for key, value in meta[name].items():
                         return value[x]
             if 'cspc' in name:
                 return 'pair{:02d}'.format(x)
             else:
                 return 'channel{:02d}'.format(x)
-
+    
     def writeMetadata(self, fp):
-        
+
         if self.description:
             if 'Metadata' in self.description:
                 grp = fp.create_group('Metadata')
@@ -573,7 +547,7 @@ class HDFWriter(Operation):
         return
 
     def writeData(self, fp):
-
+        
         if self.description:
             if 'Data' in self.description:
                 grp = fp.create_group('Data')
@@ -584,13 +558,13 @@ class HDFWriter(Operation):
 
         dtsets = []
         data = []
-
+        
         for dsInfo in self.dsList:
             if dsInfo['nDim'] == 0:
                 ds = grp.create_dataset(
-                    self.getLabel(dsInfo['variable']),
-                    (self.blocksPerFile,),
-                    chunks=True,
+                    self.getLabel(dsInfo['variable']), 
+                    (self.blocksPerFile, ),
+                    chunks=True, 
                     dtype=numpy.float64)
                 dtsets.append(ds)
                 data.append((dsInfo['variable'], -1))
@@ -600,12 +574,10 @@ class HDFWriter(Operation):
                     sgrp = grp.create_group(label)
                 else:
                     sgrp = grp
-                if self.uniqueChannel: #Creates extra dimension to avoid the creation of multiple channels
-                    setattr(self.dataOut, dsInfo['variable'], numpy.expand_dims(getattr(self.dataOut, dsInfo['variable']), axis=0))
                 for i in range(dsInfo['dsNumber']):
                     ds = sgrp.create_dataset(
-                        self.getLabel(dsInfo['variable'], i),
-                        (self.blocksPerFile,) + dsInfo['shape'][1:],
+                        self.getLabel(dsInfo['variable'], i), 
+                        (self.blocksPerFile, ) + dsInfo['shape'][1:],
                         chunks=True,
                         dtype=dsInfo['dtype'])
                     dtsets.append(ds)
@@ -613,7 +585,7 @@ class HDFWriter(Operation):
         fp.flush()
 
         log.log('Creating file: {}'.format(fp.filename), self.name)
-
+        
         self.ds = dtsets
         self.data = data
         self.firsttime = True
@@ -631,11 +603,7 @@ class HDFWriter(Operation):
             if ch == -1:
                 ds[self.blockIndex] = getattr(self.dataOut, attr)
             else:
-                if self.uniqueChannel and self.blockIndex != 0: #Creates extra dimension to avoid the creation of multiple channels
-                    setattr(self.dataOut, attr, numpy.expand_dims(getattr(self.dataOut, attr), axis=0))
                 ds[self.blockIndex] = getattr(self.dataOut, attr)[ch]
-                if self.uniqueChannel: #Deletes extra dimension created to avoid the creation of multiple channels
-                    setattr(self.dataOut, attr, getattr(self.dataOut, attr)[0])
 
         self.fp.flush()
         self.blockIndex += 1
@@ -651,253 +619,6 @@ class HDFWriter(Operation):
 
         if self.fp:
             self.fp.flush()
-            self.fp.close()
-
-    def close(self):
-
-        self.closeFile()
-
-
-@MPDecorator
-class ASCIIWriter(Operation):
-    """Operation to write data in ascii files.
-
-    Parameters:
-    -----------
-    path : str
-        Path where files will be saved.
-    blocksPerFile : int
-        Number of blocks per file
-    metadataList : list
-        List of the dataOut attributes that will be saved as metadata
-    dataDict : dict
-        Dictionary with the varaibles to be saved
-    setType : bool
-        If True the name of the files corresponds to the timestamp of the data
-
-    Examples
-    --------
-
-    data = {
-        'data_output': ['z', 'w', 'v'],
-        'utctime': 'time',
-        'heightList': 'height'
-    }
-
-    writer = proc_unit.addOperation(name='ASCIIWriter')
-    writer.addParameter(name='path', value='/path/to/file')
-    writer.addParameter(name='blocksPerFile', value='32')
-    writer.addParameter(name='dataDict',value=json.dumps(data))
-
-    """
-
-    ext = ".txt"
-    optchar = "D"
-    filename = None
-    path = None
-    setFile = None
-    fp = None
-    firsttime = True
-    # Configurations
-    blocksPerFile = None
-    blockIndex = None
-    dataOut = None
-    # Data Arrays
-    dataDict = None
-    metadataList = None
-    currentDay = None
-    lastTime = None
-    localtime = True
-
-    def __init__(self):
-
-        Operation.__init__(self)
-        return
-
-    def setup(self, path=None, blocksPerFile=10, metadataList=None, dataDict=None, setType=None, localtime=True):
-        self.path = path
-        self.blocksPerFile = blocksPerFile
-        self.metadataList = metadataList
-        self.dataDict = dataDict
-        self.setType = setType
-        self.localtime = localtime
-
-        if self.metadataList is None:
-            self.metadataList = self.dataOut.metadata_list
-
-        dsList = []
-
-        for key, value in self.dataDict.items():
-            dsDict = {}
-            if hasattr(self.dataOut, key):
-                dataAux = getattr(self.dataOut, key)
-                dsDict['variable'] = key
-            else:
-                log.warning('Attribute {} not found in dataOut', self.name)
-                continue
-
-            if dataAux is None:
-                continue
-            elif isinstance(dataAux, (int, float, numpy.integer, numpy.float32)):
-                dsDict['nDim'] = 0
-            else:
-                dsDict['nDim'] = len(dataAux.shape)
-                dsDict['shape'] = dataAux.shape
-                dsDict['dsNumber'] = dataAux.shape[0]
-                dsDict['dtype'] = dataAux.dtype
-
-            dsList.append(dsDict)
-        self.dsList = dsList
-        self.currentDay = self.dataOut.datatime.date()
-
-    def timeFlag(self):
-        currentTime = self.dataOut.utctime
-        if self.localtime:
-            timeTuple = time.localtime(currentTime)
-        else:
-            timeTuple = time.gmtime(currentTime)
-
-        dataDay = timeTuple.tm_yday
-
-        if self.lastTime is None:
-            self.lastTime = currentTime
-            self.currentDay = dataDay
-            return False
-
-        timeDiff = currentTime - self.lastTime
-
-        # Si el dia es diferente o si la diferencia entre un dato y otro supera la hora
-        if dataDay != self.currentDay:
-            self.currentDay = dataDay
-            return True
-        elif timeDiff > 3 * 60 * 60:
-            self.lastTime = currentTime
-            return True
-        else:
-            self.lastTime = currentTime
-            return False
-
-    def run(self, dataOut, path, blocksPerFile=10, metadataList=None,
-            dataDict={}, setType=None, localtime=True):
-
-        self.dataOut = dataOut
-        if not(self.isConfig):
-            self.setup(path=path, blocksPerFile=blocksPerFile,
-                       metadataList=metadataList, dataDict=dataDict,
-                       setType=setType, localtime=localtime)
-
-            self.isConfig = True
-            self.setNextFile()
-
-        self.putData()
-        return
-
-    def setNextFile(self):
-
-        ext = self.ext
-        path = self.path
-        setFile = self.setFile
-        if self.localtime:
-            timeTuple = time.localtime(self.dataOut.utctime)
-        else:
-            timeTuple = time.gmtime(self.dataOut.utctime)
-        subfolder = 'd%4.4d%3.3d' % (timeTuple.tm_year, timeTuple.tm_yday)
-        fullpath = os.path.join(path, subfolder)
-
-        if os.path.exists(fullpath):
-            filesList = os.listdir(fullpath)
-            filesList = [k for k in filesList if k.startswith(self.optchar)]
-            if len(filesList) > 0:
-                filesList = sorted(filesList, key=str.lower)
-                filen = filesList[-1]
-                # el filename debera tener el siguiente formato
-                # 0 1234 567 89A BCDE (hex)
-                # x YYYY DDD SSS .ext
-                if isNumber(filen[8:11]):
-                    setFile = int(filen[8:11])  # inicializo mi contador de seteo al seteo del ultimo file
-                else:
-                    setFile = -1
-            else:
-                setFile = -1  # inicializo mi contador de seteo
-        else:
-            os.makedirs(fullpath)
-            setFile = -1  # inicializo mi contador de seteo
-
-        if self.setType is None:
-            setFile += 1
-            file = '%s%4.4d%3.3d%03d%s' % (self.optchar,
-                                           timeTuple.tm_year,
-                                           timeTuple.tm_yday,
-                                           setFile,
-                                           ext)
-        else:
-            setFile = timeTuple.tm_hour * 60 + timeTuple.tm_min
-            file = '%s%4.4d%3.3d%04d%s' % (self.optchar,
-                                           timeTuple.tm_year,
-                                           timeTuple.tm_yday,
-                                           setFile,
-                                           ext)
-
-        self.filename = os.path.join(path, subfolder, file)
-
-        # Setting HDF5 File
-        self.fp = open(self.filename, 'w')
-        # write metadata
-        self.writeMetadata(self.fp)
-        # Write data
-        self.writeData(self.fp)
-
-    def writeMetadata(self, fp):
-
-        line = ''
-        for d in self.dsList:
-            par = self.dataDict[d['variable']]
-            if isinstance(par, (list,tuple)):
-                for p in par:
-                    line += '{:>16}'.format(p)
-            else:
-                line += '{:>16}'.format(par)
-
-        line += '\n'
-        fp.write(line)
-
-    def writeData(self, fp):
-
-        log.log('Creating file: {}'.format(self.filename), self.name)
-
-        self.firsttime = True
-        self.blockIndex = 0
-        return
-
-    def putData(self):
-
-        if (self.blockIndex == self.blocksPerFile) or self.timeFlag():
-            self.closeFile()
-            self.setNextFile()
-
-        line = ''
-        for j in range(len(self.dataOut.heightList)):
-            for ds in self.dsList:
-                par = self.dataDict[ds['variable']]
-                if ds['nDim'] == 2:
-                    for i in range(len(par)):
-                        line += '{:>16}'.format('%8.2f' % getattr(self.dataOut, ds['variable'])[i][j])
-                elif ds['nDim'] == 1:
-                    line += '{:>16}'.format('%8.2f' % getattr(self.dataOut, ds['variable'])[j])
-                else:
-                    line += '{:>16}'.format('%8.2f' % getattr(self.dataOut, ds['variable']))
-
-            line += '\n'
-        self.fp.write(line)
-
-        self.blockIndex += 1
-        log.log('Block No. {}/{}'.format(self.blockIndex, self.blocksPerFile), self.name)
-
-        return
-
-    def closeFile(self):
-
-        if self.fp:
             self.fp.close()
 
     def close(self):

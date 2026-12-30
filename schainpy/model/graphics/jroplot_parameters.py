@@ -3,7 +3,7 @@ import datetime
 import numpy
 
 from schainpy.model.graphics.jroplot_base import Plot, plt
-from schainpy.model.graphics.jroplot_spectra import SpectraPlot, RTIPlot, CoherencePlot, SpectraCutPlot
+from schainpy.model.graphics.jroplot_spectra import SpectraPlot, RTIPlot, CoherencePlot, SpectraCutPlot,QtRTIPlot
 from schainpy.utils import log
 
 EARTH_RADIUS = 6.3710e3
@@ -12,13 +12,13 @@ EARTH_RADIUS = 6.3710e3
 def ll2xy(lat1, lon1, lat2, lon2):
 
     p = 0.017453292519943295
-    a = 0.5 - numpy.cos((lat2 - lat1) * p) / 2 + numpy.cos(lat1 * p) * \
+    a = 0.5 - numpy.cos((lat2 - lat1) * p)/2 + numpy.cos(lat1 * p) * \
         numpy.cos(lat2 * p) * (1 - numpy.cos((lon2 - lon1) * p)) / 2
     r = 12742 * numpy.arcsin(numpy.sqrt(a))
-    theta = numpy.arctan2(numpy.sin((lon2 - lon1) * p) * numpy.cos(lat2 * p), numpy.cos(lat1 * p)
-                          * numpy.sin(lat2 * p) - numpy.sin(lat1 * p) * numpy.cos(lat2 * p) * numpy.cos((lon2 - lon1) * p))
-    theta = -theta + numpy.pi / 2
-    return r * numpy.cos(theta), r * numpy.sin(theta)
+    theta = numpy.arctan2(numpy.sin((lon2-lon1)*p)*numpy.cos(lat2*p), numpy.cos(lat1*p)
+                          * numpy.sin(lat2*p)-numpy.sin(lat1*p)*numpy.cos(lat2*p)*numpy.cos((lon2-lon1)*p))
+    theta = -theta + numpy.pi/2
+    return r*numpy.cos(theta), r*numpy.sin(theta)
 
 
 def km2deg(km):
@@ -26,7 +26,7 @@ def km2deg(km):
     Convert distance in km to degrees
     '''
 
-    return numpy.rad2deg(km / EARTH_RADIUS)
+    return numpy.rad2deg(km/EARTH_RADIUS)
 
 
 
@@ -46,23 +46,11 @@ class DobleGaussianPlot(SpectraPlot):
     # colormap = 'jet'
     # plot_type = 'pcolor'
 
-
 class DoubleGaussianSpectraCutPlot(SpectraCutPlot):
     '''
     Plot SpectraCut with Double Gaussian Fit
     '''
     CODE = 'cut_gaussian_fit'
-
-
-class SpectralFitObliquePlot(SpectraPlot):
-    '''
-    Plot for Spectral Oblique
-    '''
-    CODE = 'spc_moments'
-    colormap = 'jet'
-    plot_type = 'pcolor'
-
-
 
 class SnrPlot(RTIPlot):
     '''
@@ -75,10 +63,29 @@ class SnrPlot(RTIPlot):
     def update(self, dataOut):
 
         data = {
-            'snr': 10 * numpy.log10(dataOut.data_snr)    
+            'snr': 10*numpy.log10(dataOut.data_snr)    
         }
 
         return data, {}
+
+
+class QtSnrPlot(QtRTIPlot):
+
+    '''
+    Plot for SNR Data
+    '''
+
+    CODE = 'snr'
+    colormap = 'jet'
+
+    def update(self, dataOut):
+
+        data = {
+            'snr': 10*numpy.log10(dataOut.data_snr)    
+        }
+
+        return data, {}
+    
 
 class DopplerPlot(RTIPlot):
     '''
@@ -86,86 +93,28 @@ class DopplerPlot(RTIPlot):
     '''
 
     CODE = 'dop'
-    colormap = 'RdBu_r'
+    colormap = 'jet'
 
     def update(self, dataOut):
 
         data = {
-            'dop': dataOut.data_dop
+            'dop': 10*numpy.log10(dataOut.data_dop)    
         }
 
         return data, {}
-
-class DopplerEEJPlot(RTIPlot):
+    
+class QtDopplerPlot(QtRTIPlot):
     '''
-    Written by R. Flores
-    '''
-    '''
-    Plot for Doppler Shift EEJ
+    Plot for DOPPLER Data (1st moment)
     '''
 
     CODE = 'dop'
-    colormap = 'RdBu_r'
-    #colormap = 'jet'
-
-    def setup(self):
-
-        self.xaxis = 'time'
-        self.ncols = 1
-        self.nrows = 2
-        self.nplots = 2
-        self.ylabel = 'Range [km]'
-        self.xlabel = 'Time'
-        self.cb_label = '(m/s)'
-        self.plots_adjust.update({'hspace':0.8, 'left': 0.1, 'bottom': 0.1, 'right':0.95})
-        self.titles = ['{} EJJ Type {} /'.format(
-            self.CODE.upper(), x) for x in range(1,1+self.nrows)]
-
-    def update(self, dataOut):
-
-        if dataOut.mode == 11: #Double Gaussian
-            doppler = numpy.append(dataOut.Oblique_params[:,1,:],dataOut.Oblique_params[:,4,:],axis=0)
-        elif dataOut.mode == 9: #Double Skew Gaussian
-            doppler = numpy.append(dataOut.Oblique_params[:,-2,:],dataOut.Oblique_params[:,-1,:],axis=0)
-        data = {
-            'dop': doppler
-        }
-
-        return data, {}
-
-class SpcWidthEEJPlot(RTIPlot):
-    '''
-    Written by R. Flores
-    '''
-    '''
-    Plot for EEJ Spectral Width
-    '''
-
-    CODE = 'width'
-    colormap = 'RdBu_r'
     colormap = 'jet'
 
-    def setup(self):
-
-        self.xaxis = 'time'
-        self.ncols = 1
-        self.nrows = 2
-        self.nplots = 2
-        self.ylabel = 'Range [km]'
-        self.xlabel = 'Time'
-        self.cb_label = '(m/s)'
-        self.plots_adjust.update({'hspace':0.8, 'left': 0.1, 'bottom': 0.1, 'right':0.95})
-        self.titles = ['{} EJJ Type {} /'.format(
-            self.CODE.upper(), x) for x in range(1,1+self.nrows)]
-
     def update(self, dataOut):
 
-        if dataOut.mode == 11: #Double Gaussian
-            width = numpy.append(dataOut.Oblique_params[:,2,:],dataOut.Oblique_params[:,5,:],axis=0)
-        elif dataOut.mode == 9: #Double Skew Gaussian
-            width = numpy.append(dataOut.Oblique_params[:,2,:],dataOut.Oblique_params[:,6,:],axis=0)
         data = {
-            'width': width
+            'dop': 10*numpy.log10(dataOut.data_dop)    
         }
 
         return data, {}
@@ -181,7 +130,23 @@ class PowerPlot(RTIPlot):
     def update(self, dataOut):
 
         data = {
-            'pow': 10 * numpy.log10(dataOut.data_pow / dataOut.normFactor)    
+            'pow': 10*numpy.log10(dataOut.data_pow/dataOut.normFactor)    
+        }
+
+        return data, {}
+
+class QtSpectralWidthPlot(QtRTIPlot):
+    '''
+    Plot for Spectral Width Data (2nd moment)
+    '''
+
+    CODE = 'width'
+    colormap = 'jet'
+
+    def update(self, dataOut):
+
+        data = {
+            'width': dataOut.data_width
         }
 
         return data, {}
@@ -265,9 +230,9 @@ class GenericRTIPlot(Plot):
         self.nrows = self.data.shape('param')[0]
         self.nplots = self.nrows
         self.plots_adjust.update({'hspace':0.8, 'left': 0.1, 'bottom': 0.08, 'right':0.95, 'top': 0.95})
-
+        
         if not self.xlabel:
-            self.xlabel = 'Local Time'
+            self.xlabel = 'Time'
 
         self.ylabel = 'Range [km]'
         if not self.titles:
@@ -315,7 +280,7 @@ class GenericRTIPlot(Plot):
             else:
                 if self.zlimits is not None:
                     self.zmin, self.zmax = self.zlimits[n]
-                ax.plt.remove()
+                ax.collections.remove(ax.collections[0])
                 ax.plt = ax.pcolormesh(x, y, z[n].T * self.factors[n],
                                        vmin=self.zmin,
                                        vmax=self.zmax,
@@ -368,22 +333,22 @@ class PolarMapPlot(Plot):
             zeniths = numpy.linspace(
                 0, self.data.meta['max_range'], data.shape[1])
             if self.mode == 'E':
-                azimuths = -numpy.radians(self.data.yrange) + numpy.pi / 2
+                azimuths = -numpy.radians(self.data.yrange)+numpy.pi/2
                 r, theta = numpy.meshgrid(zeniths, azimuths)
-                x, y = r * numpy.cos(theta) * numpy.cos(numpy.radians(self.data.meta['elevation'])), r * numpy.sin(
-                    theta) * numpy.cos(numpy.radians(self.data.meta['elevation']))
+                x, y = r*numpy.cos(theta)*numpy.cos(numpy.radians(self.data.meta['elevation'])), r*numpy.sin(
+                    theta)*numpy.cos(numpy.radians(self.data.meta['elevation']))
                 x = km2deg(x) + self.lon
                 y = km2deg(y) + self.lat
             else:
                 azimuths = numpy.radians(self.data.yrange)
                 r, theta = numpy.meshgrid(zeniths, azimuths)
-                x, y = r * numpy.cos(theta), r * numpy.sin(theta)
+                x, y = r*numpy.cos(theta), r*numpy.sin(theta)
             self.y = zeniths
 
             if ax.firsttime:
                 if self.zlimits is not None:
                     self.zmin, self.zmax = self.zlimits[n]
-                ax.plt = ax.pcolormesh(# r, theta, numpy.ma.array(data, mask=numpy.isnan(data)),
+                ax.plt = ax.pcolormesh(  # r, theta, numpy.ma.array(data, mask=numpy.isnan(data)),
                     x, y, numpy.ma.array(data, mask=numpy.isnan(data)),
                     vmin=self.zmin,
                     vmax=self.zmax,
@@ -391,8 +356,8 @@ class PolarMapPlot(Plot):
             else:
                 if self.zlimits is not None:
                     self.zmin, self.zmax = self.zlimits[n]
-                ax.plt.remove()
-                ax.plt = ax.pcolormesh(# r, theta, numpy.ma.array(data, mask=numpy.isnan(data)),
+                ax.collections.remove(ax.collections[0])
+                ax.plt = ax.pcolormesh(  # r, theta, numpy.ma.array(data, mask=numpy.isnan(data)),
                     x, y, numpy.ma.array(data, mask=numpy.isnan(data)),
                     vmin=self.zmin,
                     vmax=self.zmax,
@@ -438,8 +403,8 @@ class PolarMapPlot(Plot):
                 ax.add_artist(plt.Circle((self.lon, self.lat),
                                          km2deg(r), color='0.6', fill=False, lw=0.2))
                 ax.text(
-                    self.lon + (km2deg(r)) * numpy.cos(60 * numpy.pi / 180),
-                    self.lat + (km2deg(r)) * numpy.sin(60 * numpy.pi / 180),
+                    self.lon + (km2deg(r))*numpy.cos(60*numpy.pi/180),
+                    self.lat + (km2deg(r))*numpy.sin(60*numpy.pi/180),
                     '{}km'.format(r),
                     ha='center', va='bottom', size='8', color='0.6', weight='heavy')
 
@@ -453,162 +418,198 @@ class PolarMapPlot(Plot):
         self.save_labels = ['{}-{}'.format(lbl, label) for lbl in self.labels]
         self.titles = ['{} {}'.format(
             self.data.parameters[x], title) for x in self.channels]
+
+
+# class WeatherParamsPlotQt(PlotQt):
+    
+#     plot_type = 'scattermap'
+#     buffering = False 
+    
+#     def setup(self):
+
+#         self.ncols = 1
+#         self.nrows = 1
+#         self.nplots= 1
+
+#         if self.channels is not None:
+#             self.nplots = len(self.channels)
+#             self.ncols = len(self.channels)
+#         else:
+#             self.nplots = self.data.shape(self.CODE)[0]
+#             self.ncols = self.nplots
+#             self.channels = list(range(self.nplots))
+
+#         self.colorbar=True
+#         if len(self.channels)>1:
+#             self.width = 12
+#         else:
+#             self.width   =8
+#         self.height  =7
+#         self.ini     =0
+#         self.len_azi =0
+#         self.buffer_ini  = None
+#         self.buffer_ele   = None
+#         #self.plots_adjust.update({'wspace': 0.4, 'hspace':0.4, 'left': 0.1, 'right': 0.9, 'bottom': 0.1})
+#         self.flag    =0
+#         self.indicador= 0
+#         self.last_data_ele = None
+#         self.val_mean      = None    
+    
+#     def update(self,dataOut):
+#         vars = {
+#             'S' : 0,
+#             'V' : 1,
+#             'W' : 2,
+#             'SNR' : 3,
+#             'Z' : 4,
+#             'D' : 5,
+#             'P' : 6,
+#             'R' : 7,
+#         }
+
+#         data = {}
+#         meta = {}       
+
+#         if hasattr(dataOut, 'dparam'):
+#             tmp = getattr(dataOut, 'data_param')
+#         else:
+#             #print("-------------------self.attr_data[0]",self.attr_data[0])
+#             if 'S' in self.attr_data[0]:
+#                 if self.attr_data[0]=='S':
+#                     tmp = 10*numpy.log10(10.0*getattr(dataOut, 'data_param')[:,0,:]) ## /(factor))   ya no considerar factor se aplica factor jroproc_parametrs
+#                 if self.attr_data[0]=='SNR':
+#                     tmp = 10*numpy.log10(getattr(dataOut, 'data_param')[:,3,:])
+#             else:
+#                 tmp = getattr(dataOut, 'data_param')[:,vars[self.attr_data[0]],:]
+
+#         if self.mask:
+#             mask = dataOut.data_param[:,3,:] < self.mask
+#             tmp[mask] = numpy.nan
+#             mask = numpy.nansum((tmp, numpy.roll(tmp, 1),numpy.roll(tmp, -1)), axis=0) == tmp
+#             tmp[mask] = numpy.nan   
+
+#         ####################################################################
+#         #SE GUARDAN LOS DATOS DE LOS PARAMETROS YA SEA PP O SPECTRA EN UN ARCHIVO .npy
+#         ##elapsed_time = time.time() - self.start_time
+#         ##filename = f'{dataOut.inputUnit}_{self.attr_data[0]}_{elapsed_time:.0f}.npy'  # Nombre único con timestamp
+
+#         # Guardar el array en el nuevo archivo
+#         ##with open(filename, 'wb') as f:
+#         ##   numpy.save(f, tmp)
+        
+#         ##print("Se creó el archivo:", filename)      
+        
+#         #####################################################################
+#         r = dataOut.heightList
+#         delta_height = r[1]-r[0]
+#         valid = numpy.where(r>=0)[0]
+#         data['r'] = numpy.arange(len(valid))*delta_height
+
+#         data['data'] = [0, 0]
+
+#         try:
+#             data['data'][0] = tmp[0][:,valid]
+#             data['data'][1] = tmp[1][:,valid]
+#         except:
+#             data['data'][0] = tmp[0][:,valid]
+#             data['data'][1] = tmp[0][:,valid]
+
+#         if dataOut.mode_op == 'PPI':
+#             self.CODE = 'PPI'
+#             self.title = self.CODE
+#         elif dataOut.mode_op == 'RHI':
+#             self.CODE = 'RHI'
+#             self.title = self.CODE
+
+#         data['azi'] = dataOut.data_azi
+#         data['ele'] = dataOut.data_ele
+
+#         if isinstance(dataOut.mode_op, bytes):
+#             try:
+#                 dataOut.mode_op = dataOut.mode_op.decode()
+#             except:
+#                 dataOut.mode_op = str(dataOut.mode_op, 'utf-8')
+#         data['mode_op'] = dataOut.mode_op
+#         self.mode = dataOut.mode_op
+
+#         return data, meta
+
+#     def plot(self):
+        
+#         data = self.data[-1]
+#         z = data['data']
+#         r = data['r']
+#         self.titles = []
+        
+#         self.zmax = self.zmax if self.zmax else numpy.nanmax(z)
+#         self.zmin = self.zmin if self.zmin is not None else numpy.nanmin(z)
+
+#         if isinstance(data['mode_op'], bytes):
+#             data['mode_op'] = data['mode_op'].decode()     
             
-class AverageDriftsPlot_v2(Plot):
-    '''
-    Plot for average 150 Km echoes
-    '''
-
-    CODE = 'average'
-    plot_type = 'scatterbuffer'
-
-    def setup(self):
-        self.xaxis = 'time'
-        self.ncols = 1
-
-        self.nplots = 2
-        self.nrows = 2
-
-        self.ylabel = 'Velocity\nm/s'
-        self.xlabel = 'Local time'
-        #self.titles = ['VERTICAL VELOCITY: AVERAGE AND ERRORS', 'ZONAL VELOCITY: AVERAGE AND ERRORS']
-        self.titles = ['VERTICAL VELOCITY: AVERAGE', 'ZONAL VELOCITY: AVERAGE']
-
-        self.colorbar = False
-        self.plots_adjust.update({'hspace':0.5, 'left': 0.1, 'bottom': 0.1, 'right':0.95, 'top': 0.95 })
-        
-
-    def update(self, dataOut):
-
-        data = {}
-        meta = {}
-
-        #data['average']= numpy.nanmean(dataOut.data_output[1:3,:], axis=1) # VERTICAL, ZONAL
-        data['average']= numpy.nanmean(dataOut.data_output[1:3,:], axis=1) # VERTICAL, ZONAL
-        data['error']= numpy.nanmean(dataOut.data_output[3:,:], axis=1) # ERROR VERTICAL, ERROR ZONAL
-        meta['yrange'] = numpy.array([])
-
-        return data, meta
-
-    def plot(self):
-
-        self.x = self.data.times
-        #self.xmin = self.data.min_time
-        #self.xmax = self.xmin + self.xrange * 60 * 60
-        self.y = self.data['average']
-        print('self.y:', self.y.shape)
-        self.y_error = self.data['error']
-        print('self.y_error:', self.y_error.shape)
-        
-        for n, ax in enumerate(self.axes):
-            if ax.firsttime:
-                self.ymin = self.ymin if self.ymin is not None else -50
-                self.ymax = self.ymax if self.ymax is not None else 50
-                self.axes[n].plot(self.x, self.y[n], c='r', ls=':', lw=1)
-            else:
-                self.axes[n].lines[0].set_data(self.x, self.y[n])
-        '''
-        for n, ax in enumerate(self.axes):
-
-            if ax.firsttime:
-                self.ymin = self.ymin if self.ymin is not None else -50
-                self.ymax = self.ymax if self.ymax is not None else 50
-                ax.scatter(self.x, self.y[n], c='g', s=0.8)
-                #ax.errorbar(self.x, self.y[n], yerr = self.y_error[n,:], ecolor='r', elinewidth=0.2, fmt='|')
-            else:
-                ax.scatter(self.x, self.y[n], c='g', s=0.8)
-                #ax.errorbar(self.x, self.y[n], yerr = self.y_error[n,:], ecolor='r', elinewidth=0.2, fmt='|')
-        '''
-class AverageDriftsPlot_bck(Plot):
-    '''
-    Plot for average 150 Km echoes
-    '''
-    CODE = 'average'
-    plot_type = 'scatterbuffer'
-
-    def setup(self):
-        self.xaxis = 'time'
-        self.ncols = 1
-        self.nplots = 2
-        self.nrows = 2
-        self.ylabel = 'Velocity\nm/s'
-        self.xlabel = 'Time'
-        self.titles = ['VERTICAL VELOCITY: AVERAGE', 'ZONAL VELOCITY: AVERAGE']
-        self.colorbar = False
-        self.plots_adjust.update({'hspace':0.5, 'left': 0.1, 'bottom': 0.1, 'right':0.95, 'top': 0.95 })
-        
-        
-
-    def update(self, dataOut):
-
-        data = {}
-        meta = {}
-        data['average']= numpy.nanmean(dataOut.data_output[1:3,:], axis=1) # VERTICAL, ZONAL
-        meta['yrange'] = numpy.array([])
-
-        return data, meta
-
-    def plot(self):
-
-        self.x = self.data.times
-        self.y = self.data['average']
-        
-        for n, ax in enumerate(self.axes):
-            if ax.firsttime:
-
-                if self.zlimits is not None:
-                    self.axes[n].set_ylim(self.zlimits[n])
-                self.axes[n].plot(self.x, self.y[n], c='r', ls='-', lw=1)
-            else:
-
-                if self.zlimits is not None:              
-                    ax.set_ylim((self.zlimits[n]))                    
-                self.axes[n].lines[0].set_data(self.x, self.y[n])
-
-class AverageDriftsPlot(Plot):
-    '''
-    Plot for average 150 Km echoes
-    '''
-    CODE = 'average'
-    plot_type = 'scatterbuffer'
-
-    def setup(self):
-        self.xaxis = 'time'
-        self.ncols = 1
-        self.nplots = 2
-        self.nrows = 2
-        self.ylabel = 'Velocity\nm/s'
-        self.xlabel = 'Local Time'
-        self.titles = ['150 kM VERTICAL VELOCITY: AVERAGE', '150 kM ZONAL VELOCITY: AVERAGE']
-        self.colorbar = False
-        self.plots_adjust.update({'hspace':0.5, 'left': 0.1, 'bottom': 0.1, 'right':0.95, 'top': 0.95 })
-        
-        
-
-    def update(self, dataOut):
-
-        data = {}
-        meta = {}
-        data['average']= dataOut.avg_output[0:2] # VERTICAL, ZONAL velocities
-        meta['yrange'] = numpy.array([])
-
-        return data, meta
-
-    def plot(self):
-
-        self.x = self.data.times
-        self.y = self.data['average']
-
-        for n, ax in enumerate(self.axes):
-
-            if ax.firsttime:
-
-                if self.zlimits is not None: 
-                    ax.set_ylim((self.zlimits[n]))
-                self.axes[n].plot(self.x, self.y[n], c='r', ls='-', lw=1)
-            else:
-          
-                if self.zlimits is not None:              
-                    ax.set_ylim((self.zlimits[n]))                    
-                self.axes[n].lines[0].set_data(self.x, self.y[n])
+            
+#         if data['mode_op'] == 'RHI':
+#             r, theta = numpy.meshgrid(r, numpy.radians(data['ele']))
+#             len_aux = int(data['azi'].shape[0]/4)
+#             mean = numpy.mean(data['azi'][len_aux:-len_aux])
+#             x, y = r*numpy.cos(theta), r*numpy.sin(theta)
+#             if self.yrange:
+#                 self.ylabel= 'Height [km]'
+#                 self.xlabel= 'Distance from radar [km]'
+#                 self.ymax = self.yrange
+#                 self.ymin = 0
+#                 self.xmax = self.xrange if self.xrange else numpy.nanmax(r)
+#                 self.xmin = -self.xrange if self.xrange else -numpy.nanmax(r)
+#                 self.setrhilimits = False
+#             else:
+#                 self.ymin = 0
+#                 self.ymax = numpy.nanmax(r)
+#                 self.xmin = -numpy.nanmax(r)
+#                 self.xmax = numpy.nanmax(r)   
                 
+#         elif data['mode_op'] == 'PPI':
+#             r, theta = numpy.meshgrid(r, -numpy.radians(data['azi'])+numpy.pi/2)
+#             len_aux = int(data['ele'].shape[0]/4)
+#             mean = numpy.mean(data['ele'][len_aux:-len_aux])
+#             x, y = r*numpy.cos(theta)*numpy.cos(numpy.radians(mean)), r*numpy.sin(
+#                     theta)*numpy.cos(numpy.radians(mean))
+#             x = km2deg(x) + self.longitude
+#             y = km2deg(y) + self.latitude
+#             if self.xrange:
+#                 self.ylabel= 'Latitude'
+#                 self.xlabel= 'Longitude'                
+
+#                 self.xmin = km2deg(-self.xrange) + self.longitude
+#                 self.xmax = km2deg(self.xrange) + self.longitude
+
+#                 self.ymin = km2deg(-self.xrange) + self.latitude
+#                 self.ymax = km2deg(self.xrange) + self.latitude
+#             else:
+#                 self.xmin = km2deg(-numpy.nanmax(r)) + self.longitude
+#                 self.xmax = km2deg(numpy.nanmax(r)) + self.longitude
+
+#                 self.ymin = km2deg(-numpy.nanmax(r)) + self.latitude
+#                 self.ymax = km2deg(numpy.nanmax(r)) + self.latitude
+                
+#         #optimo?
+        
+#         self.clear_figures()
+        
+#         if data['mode_op'] == 'PPI':
+#             axes = self.axes['PPI']
+#         else:
+#             axes = self.axes['RHI']
+
+#         if self.colormap in cb_tables:
+#             norm = cb_tables[self.colormap]['norm']
+#         else:
+#             norm = None
+            
+#         for i,ax in enumerate(axes):
+            
+            
+#             if norm is None:
+                
+                        
+        
+        

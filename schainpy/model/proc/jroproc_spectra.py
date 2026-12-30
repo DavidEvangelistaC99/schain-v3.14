@@ -31,7 +31,7 @@ class SpectraProc(ProcessingUnit):
         self.dataOut = Spectra()
         self.id_min = None
         self.id_max = None
-        self.setupReq = False  # Agregar a todas las unidades de proc
+        self.setupReq = False #Agregar a todas las unidades de proc
 
     def __updateSpecFromVoltage(self):
 
@@ -64,11 +64,6 @@ class SpectraProc(ProcessingUnit):
         self.dataOut.beam.codeList = self.dataIn.beam.codeList
         self.dataOut.beam.azimuthList = self.dataIn.beam.azimuthList
         self.dataOut.beam.zenithList = self.dataIn.beam.zenithList
-        self.dataOut.runNextUnit = self.dataIn.runNextUnit
-        try:
-            self.dataOut.step = self.dataIn.step
-        except:
-            pass
 
     def __getFft(self):
         """
@@ -122,17 +117,17 @@ class SpectraProc(ProcessingUnit):
         self.dataOut.blockSize = blocksize
         self.dataOut.flagShiftFFT = False
 
-    def run(self, nProfiles=None, nFFTPoints=None, pairsList=None, ippFactor=None, shift_fft=False, runNextUnit = 0):
-        self.dataIn.runNextUnit = runNextUnit
+    def run(self, nProfiles=None, nFFTPoints=None, pairsList=None, ippFactor=None, shift_fft=False):
+        
         if self.dataIn.type == "Spectra":
             self.dataOut.copy(self.dataIn)
             if shift_fft:
-                # desplaza a la derecha en el eje 2 determinadas posiciones
-                shift = int(self.dataOut.nFFTPoints / 2)
+                #desplaza a la derecha en el eje 2 determinadas posiciones
+                shift = int(self.dataOut.nFFTPoints/2)
                 self.dataOut.data_spc = numpy.roll(self.dataOut.data_spc, shift , axis=1)
 
                 if self.dataOut.data_cspc is not None:
-                    # desplaza a la derecha en el eje 2 determinadas posiciones
+                    #desplaza a la derecha en el eje 2 determinadas posiciones
                     self.dataOut.data_cspc = numpy.roll(self.dataOut.data_cspc, shift, axis=1)
             if pairsList:
                 self.__selectPairs(pairsList)
@@ -160,6 +155,7 @@ class SpectraProc(ProcessingUnit):
 
             if self.dataIn.flagDataAsBlock:
                 nVoltProfiles = self.dataIn.data.shape[1]
+
                 if nVoltProfiles == nProfiles:
                     self.buffer = self.dataIn.data.copy()
                     self.profIndex = nVoltProfiles
@@ -175,19 +171,6 @@ class SpectraProc(ProcessingUnit):
                     self.profIndex += nVoltProfiles
                     self.id_min += nVoltProfiles
                     self.id_max += nVoltProfiles
-                elif nVoltProfiles > nProfiles:
-                    self.reader.bypass = True
-                    if self.profIndex == 0:
-                        self.id_min = 0
-                        self.id_max = nProfiles
-
-                    self.buffer = self.dataIn.data[:, self.id_min:self.id_max,:]
-                    if self.id_max == nVoltProfiles:
-                        self.reader.bypass = False                         
-
-                    self.profIndex += nProfiles
-                    self.id_min += nProfiles
-                    self.id_max += nProfiles
                 else:
                     raise ValueError("The type object %s has %d profiles, it should just has %d profiles" % (
                         self.dataIn.type, self.dataIn.data.shape[1], nProfiles))
@@ -199,7 +182,7 @@ class SpectraProc(ProcessingUnit):
             if self.firstdatatime == None:
                 self.firstdatatime = self.dataIn.utctime
 
-            if self.profIndex % nProfiles == 0:
+            if self.profIndex == nProfiles:
                 self.__updateSpecFromVoltage()
                 if pairsList == None:
                     self.dataOut.pairsList = [pair for pair in itertools.combinations(self.dataOut.channelList, 2)]
@@ -208,8 +191,7 @@ class SpectraProc(ProcessingUnit):
                 self.__getFft()
                 self.dataOut.flagNoData = False
                 self.firstdatatime = None
-                if not self.reader.bypass:
-                    self.profIndex = 0
+                self.profIndex = 0
         else:
             raise ValueError("The type of input object '%s' is not valid".format(
                 self.dataIn.type))
@@ -233,7 +215,7 @@ class SpectraProc(ProcessingUnit):
 
         return
     
-    def selectFFTs(self, minFFT, maxFFT):
+    def selectFFTs(self, minFFT, maxFFT ):
         """
         Selecciona un bloque de datos en base a un grupo de valores de puntos FFTs segun el rango 
         minFFT<= FFT <= maxFFT
@@ -282,7 +264,7 @@ class SpectraProc(ProcessingUnit):
         heightList = self.dataOut.heightList[minIndex:maxIndex + 1]
 
         # determina indices
-        nheis = int(self.dataOut.radarControllerHeaderObj.txB / 
+        nheis = int(self.dataOut.radarControllerHeaderObj.txB /
                     (self.dataOut.heightList[1] - self.dataOut.heightList[0]))
         avg_dB = 10 * \
             numpy.log10(numpy.sum(data_spc[channelindex, :, :], axis=0))
@@ -292,16 +274,16 @@ class SpectraProc(ProcessingUnit):
             if val >= beacon_dB[0]:
                 beacon_heiIndexList.append(avg_dB.tolist().index(val))
 
-        # data_spc = data_spc[:,:,beacon_heiIndexList]
+        #data_spc = data_spc[:,:,beacon_heiIndexList]
         data_cspc = None
         if self.dataOut.data_cspc is not None:
             data_cspc = self.dataOut.data_cspc[:, :, minIndex:maxIndex + 1]
-            # data_cspc = data_cspc[:,:,beacon_heiIndexList]
+            #data_cspc = data_cspc[:,:,beacon_heiIndexList]
 
         data_dc = None
         if self.dataOut.data_dc is not None:
             data_dc = self.dataOut.data_dc[:, minIndex:maxIndex + 1]
-            # data_dc = data_dc[:,beacon_heiIndexList]
+            #data_dc = data_dc[:,beacon_heiIndexList]
 
         self.dataOut.data_spc = data_spc
         self.dataOut.data_cspc = data_cspc
@@ -320,24 +302,24 @@ class SpectraProc(ProcessingUnit):
             raise ValueError("Error selecting heights: Index range (%d,%d) is not valid" % (minIndex, maxIndex))
 
         if (maxIndex >= self.dataOut.nProfiles):
-            maxIndex = self.dataOut.nProfiles - 1
+            maxIndex = self.dataOut.nProfiles-1
 
-        # Spectra
-        data_spc = self.dataOut.data_spc[:, minIndex:maxIndex + 1, :]
+        #Spectra
+        data_spc = self.dataOut.data_spc[:,minIndex:maxIndex+1,:]
 
         data_cspc = None
         if self.dataOut.data_cspc is not None:
-            data_cspc = self.dataOut.data_cspc[:, minIndex:maxIndex + 1, :]
+            data_cspc = self.dataOut.data_cspc[:,minIndex:maxIndex+1,:]
 
         data_dc = None
         if self.dataOut.data_dc is not None:
-            data_dc = self.dataOut.data_dc[minIndex:maxIndex + 1, :]
+            data_dc = self.dataOut.data_dc[minIndex:maxIndex+1,:]
 
         self.dataOut.data_spc = data_spc
         self.dataOut.data_cspc = data_cspc
         self.dataOut.data_dc = data_dc
         
-        self.dataOut.ippSeconds = self.dataOut.ippSeconds * (self.dataOut.nFFTPoints / numpy.shape(data_cspc)[1])
+        self.dataOut.ippSeconds = self.dataOut.ippSeconds*(self.dataOut.nFFTPoints / numpy.shape(data_cspc)[1])
         self.dataOut.nFFTPoints = numpy.shape(data_cspc)[1]
         self.dataOut.profilesPerBlock = numpy.shape(data_cspc)[1]
 
@@ -433,35 +415,6 @@ class SpectraProc(ProcessingUnit):
 
         return 1
 
-class GetSNR(Operation):
-    '''
-    Written by R. Flores
-    '''
-    """Operation to get SNR.
-
-    Parameters:
-    -----------
-
-    Example
-    --------
-
-    op = proc_unit.addOperation(name='GetSNR', optype='other')
-
-    """
-
-    def __init__(self, **kwargs):
-
-        Operation.__init__(self, **kwargs)
-
-
-    def run(self,dataOut):
-
-        noise = dataOut.getNoise()
-        dataOut.data_snr = (dataOut.data_spc.sum(axis=1)-noise[:,None]*dataOut.nFFTPoints)/(noise[:,None]*dataOut.nFFTPoints) #It works apparently
-        dataOut.snl = numpy.log10(dataOut.data_snr)
-        dataOut.snl = numpy.where(dataOut.snl<-1, numpy.nan, dataOut.snl) #snl threshold for Oblique EEJ data
-
-        return dataOut
 class removeDC(Operation):
 
     def run(self, dataOut, mode=2):
@@ -499,12 +452,12 @@ class removeDC(Operation):
             xx = numpy.zeros([4, 4])
 
             for fil in range(4):
-                xx[fil, :] = vel[fil] ** numpy.asarray(list(range(4)))
+                xx[fil, :] = vel[fil]**numpy.asarray(list(range(4)))
 
             xx_inv = numpy.linalg.inv(xx)
             xx_aux = xx_inv[0, :]
 
-            for ich in range(num_chan):
+            for ich in range(num_chan):                
                 yy = jspectra[ich, ind_vel, :]
                 jspectra[ich, freq_dc, :] = numpy.dot(xx_aux, yy)
 
@@ -520,34 +473,6 @@ class removeDC(Operation):
                     yy = jcspectra[ip, ind_vel, :]
                     jcspectra[ip, freq_dc, :] = numpy.dot(xx_aux, yy)
 
-        if mode == 3:  # dc en la velocidad cero cuando se usa flip
-
-            vel = numpy.array([-2, -1, 1, 2])
-            xx = numpy.zeros([4, 4])
-
-            for fil in range(4):
-                xx[fil, :] = vel[fil] ** numpy.asarray(list(range(4)))
-
-            xx_inv = numpy.linalg.inv(xx)
-            xx_aux = xx_inv[0, :]
-
-            for ich in range(num_chan):
-
-                ind_freq_flip=[-1, -2, 1, 2]                         
-                yy = jspectra[ich, ind_freq_flip, :]               
-                jspectra[ich, 0, :] = numpy.dot(xx_aux, yy)
-                junkid = jspectra[ich, 0, :] <= 0                
-                cjunkid = sum(junkid)
-
-                if cjunkid.any():
-                    jspectra[ich, 0, junkid.nonzero()] = (
-                        jspectra[ich, ind_freq_flip[0], junkid] + jspectra[ich, ind_freq_flip[2], junkid]) / 2
-
-            if jcspectraExist:
-                for ip in range(num_pairs):
-                    yy = jcspectra[ip, ind_freq_flip, :]
-                    jcspectra[ip, 0, :] = numpy.dot(xx_aux, yy)
-                   
         self.dataOut.data_spc = jspectra
         self.dataOut.data_cspc = jcspectra
 
@@ -563,22 +488,22 @@ class removeInterference(Operation):
         realCspc = numpy.abs(cspc)
         
         for i in range(cspc.shape[0]):
-            LinePower = numpy.sum(realCspc[i], axis=0)
-            Threshold = numpy.amax(LinePower) - numpy.sort(LinePower)[len(Heights) - int(len(Heights) * 0.1)]
-            SelectedHeights = Heights[ numpy.where(LinePower < Threshold) ]
-            InterferenceSum = numpy.sum(realCspc[i, :, SelectedHeights], axis=0)
-            InterferenceThresholdMin = numpy.sort(InterferenceSum)[int(len(InterferenceSum) * 0.98)]
-            InterferenceThresholdMax = numpy.sort(InterferenceSum)[int(len(InterferenceSum) * 0.99)]
+            LinePower= numpy.sum(realCspc[i], axis=0)
+            Threshold = numpy.amax(LinePower)-numpy.sort(LinePower)[len(Heights)-int(len(Heights)*0.1)]
+            SelectedHeights = Heights[ numpy.where( LinePower < Threshold ) ]
+            InterferenceSum = numpy.sum( realCspc[i,:,SelectedHeights], axis=0 )
+            InterferenceThresholdMin = numpy.sort(InterferenceSum)[int(len(InterferenceSum)*0.98)]
+            InterferenceThresholdMax = numpy.sort(InterferenceSum)[int(len(InterferenceSum)*0.99)]
             
             
-            InterferenceRange = numpy.where(([InterferenceSum > InterferenceThresholdMin]))  # , InterferenceSum < InterferenceThresholdMax]) )
-            # InterferenceRange = numpy.where( ([InterferenceRange < InterferenceThresholdMax]))
-            if len(InterferenceRange) < int(cspc.shape[1] * 0.3):
-                cspc[i, InterferenceRange, :] = numpy.NaN
+            InterferenceRange = numpy.where( ([InterferenceSum > InterferenceThresholdMin]))# , InterferenceSum < InterferenceThresholdMax]) )
+            #InterferenceRange = numpy.where( ([InterferenceRange < InterferenceThresholdMax]))
+            if len(InterferenceRange)<int(cspc.shape[1]*0.3):
+                cspc[i,InterferenceRange,:] = numpy.NaN
             
         self.dataOut.data_cspc = cspc
         
-    def removeInterference(self, interf=2, hei_interf=None, nhei_interf=None, offhei_interf=None):
+    def removeInterference(self, interf = 2, hei_interf = None, nhei_interf = None, offhei_interf = None):
 
         jspectra = self.dataOut.data_spc
         jcspectra = self.dataOut.data_cspc
@@ -632,7 +557,7 @@ class removeInterference(Operation):
                 #    tmp_noise = jnoise[ich] / num_prof
                 tmp_noise = jnoise[ich]
             junkspc_interf = junkspc_interf - tmp_noise
-            # junkspc_interf[:,comp_mask_prof] = 0
+            #junkspc_interf[:,comp_mask_prof] = 0
 
             jspc_interf = junkspc_interf.sum(axis=0) / nhei_interf
             jspc_interf = jspc_interf.transpose()
@@ -674,20 +599,20 @@ class removeInterference(Operation):
 
             if cinterfid > 0:
                 for ip in range(cinterfid * (interf == 2) - 1):
-                    ind = (jspectra[ich, interfid[ip], :] < tmp_noise * 
+                    ind = (jspectra[ich, interfid[ip], :] < tmp_noise *
                            (1 + 1 / numpy.sqrt(num_incoh))).nonzero()
                     cind = len(ind)
 
                     if (cind > 0):
                         jspectra[ich, interfid[ip], ind] = tmp_noise * \
-                            (1 + (numpy.random.uniform(cind) - 0.5) / 
+                            (1 + (numpy.random.uniform(cind) - 0.5) /
                              numpy.sqrt(num_incoh))
 
                 ind = numpy.array([-2, -1, 1, 2])
                 xx = numpy.zeros([4, 4])
 
                 for id1 in range(4):
-                    xx[:, id1] = ind[id1] ** numpy.asarray(list(range(4)))
+                    xx[:, id1] = ind[id1]**numpy.asarray(list(range(4)))
 
                 xx_inv = numpy.linalg.inv(xx)
                 xx = xx_inv[:, 0]
@@ -696,7 +621,7 @@ class removeInterference(Operation):
                 jspectra[ich, mask_prof[maxid], :] = numpy.dot(
                     yy.transpose(), xx)
 
-            indAux = (jspectra[ich, :, :] < tmp_noise * 
+            indAux = (jspectra[ich, :, :] < tmp_noise *
                       (1 - 1 / numpy.sqrt(num_incoh))).nonzero()
             jspectra[ich, indAux[0], indAux[1]] = tmp_noise * \
                 (1 - 1 / numpy.sqrt(num_incoh))
@@ -728,7 +653,7 @@ class removeInterference(Operation):
             median_imag = int(numpy.median(numpy.imag(
                 junkcspc_interf[mask_prof[ind[list(range(3 * num_prof // 4))]], :])))
             comp_mask_prof = [int(e) for e in comp_mask_prof]
-            junkcspc_interf[comp_mask_prof, :] = complex(
+            junkcspc_interf[comp_mask_prof, :] = numpy.complex(
                 median_real, median_imag)
 
             for iprof in range(num_prof):
@@ -746,7 +671,7 @@ class removeInterference(Operation):
             xx = numpy.zeros([4, 4])
 
             for id1 in range(4):
-                xx[:, id1] = ind[id1] ** numpy.asarray(list(range(4)))
+                xx[:, id1] = ind[id1]**numpy.asarray(list(range(4)))
 
             xx_inv = numpy.linalg.inv(xx)
             xx = xx_inv[:, 0]
@@ -761,109 +686,18 @@ class removeInterference(Operation):
 
         return 1
 
-    def run(self, dataOut, interf=2, hei_interf=None, nhei_interf=None, offhei_interf=None, mode=1):
+    def run(self, dataOut, interf = 2,hei_interf = None, nhei_interf = None, offhei_interf = None, mode=1):
 
         self.dataOut = dataOut
 
         if mode == 1:
-            self.removeInterference(interf=2, hei_interf=None, nhei_interf=None, offhei_interf=None)
+            self.removeInterference(interf = 2,hei_interf = None, nhei_interf = None, offhei_interf = None)
         elif mode == 2:
             self.removeInterference2()
 
         return self.dataOut
 
-class removeInterferenceAtFreq(Operation):
-    '''
-    Written by R. Flores
-    '''
-    """Operation to remove interfernce at a known frequency(s).
 
-    Parameters:
-    -----------
-    None
-
-    Example
-    --------
-
-    op = proc_unit.addOperation(name='removeInterferenceAtFreq')
-
-    """
-
-    def __init__(self):
-
-        Operation.__init__(self)
-
-    def run(self, dataOut, freq = None, freqList = None):
-
-        VelRange = dataOut.getVelRange()
-        #print("VelRange: ", VelRange)
-
-        freq_ids = []
-
-        if freq is not None:
-            #print("freq")
-            #if freq < 0:
-            inda = numpy.where(VelRange >= freq)
-            minIndex = inda[0][0]
-            #print(numpy.shape(dataOut.dataLag_spc))
-            dataOut.data_spc[:,minIndex,:] = numpy.nan
-
-            #inda = numpy.where(VelRange >= ymin_noise)
-            #indb = numpy.where(VelRange <= ymax_noise)
-
-            #minIndex = inda[0][0]
-            #maxIndex = indb[0][-1]
-
-        elif freqList is not None:
-            #print("freqList")
-            for freq in freqList:
-                #if freq < 0:
-                inda = numpy.where(VelRange >= freq)
-                minIndex = inda[0][0]
-                #print(numpy.shape(dataOut.dataLag_spc))
-                if freq > 0:
-                    #dataOut.data_spc[:,minIndex-1,:] = numpy.nan
-                    freq_ids.append(minIndex-1)
-                else:
-                    #dataOut.data_spc[:,minIndex,:] = numpy.nan
-                    freq_ids.append(minIndex)
-        else:
-            raise ValueError("freq or freqList should be specified ...")
-
-        #freq_ids = numpy.array(freq_ids).flatten()
-
-        avg = numpy.mean(dataOut.data_spc[:,[t for t in range(dataOut.data_spc.shape[0]) if t not in freq_ids],:],axis=1)
-
-        for p in list(freq_ids):
-            dataOut.data_spc[:,p,:] = avg#numpy.nan
-
-
-        return dataOut
-
-class deflip(Operation):
-       
-    def run(self, dataOut):
-        # arreglo 1: (num_chan, num_profiles, num_heights)
-        self.dataOut = dataOut 
- 
-        # JULIA-oblicua, indice 2
-        # arreglo 2: (num_profiles, num_heights)
-        jspectra = self.dataOut.data_spc[2]
-        jspectra_tmp=numpy.zeros(jspectra.shape)
-        num_profiles=jspectra.shape[0]
-        freq_dc = int(num_profiles / 2)
-        # Flip con for
-        for j in range(num_profiles):
-         jspectra_tmp[num_profiles-j-1]= jspectra[j]
-        # Intercambio perfil de DC con perfil inmediato anterior
-        jspectra_tmp[freq_dc-1]= jspectra[freq_dc-1]
-        jspectra_tmp[freq_dc]= jspectra[freq_dc]
-        # canal modificado es re-escrito en el arreglo de canales
-        self.dataOut.data_spc[2] = jspectra_tmp
-
-        return self.dataOut
- 
- 
 class IncohInt(Operation):
 
     __profIndex = 0
@@ -878,10 +712,6 @@ class IncohInt(Operation):
     __buffer_cspc = None
     __buffer_dc = None
 
-    # JULIA processing
-    __buffer_diffcspc = None
-    __buffer_oldcspc = None
-    # JULIA processing
     __dataReady = False
 
     __timeInterval = None
@@ -911,17 +741,10 @@ class IncohInt(Operation):
         self.__buffer_cspc = 0
         self.__buffer_dc = 0
 
-        # JULIA processing
-        self.__buffer_diffcspc = 0
-        self.__buffer_oldcspc = 0
-        # JULIA processing
         self.__profIndex = 0
         self.__dataReady = False
         self.__byTime = False
 
-        # JULIA processing
-        self.__FirstBlock = True
-        # JULIA processing
         if n is None and timeInterval is None:
             raise ValueError("n or timeInterval should be specified ...")
 
@@ -945,10 +768,6 @@ class IncohInt(Operation):
             self.__buffer_cspc = None
         else:
             self.__buffer_cspc += data_cspc
-            # JULIA processing
-            self.__buffer_diffcspc += (data_cspc * numpy.conj(self.__buffer_oldcspc))
-            self.__buffer_oldcspc = data_cspc
-            # JULIA processing
 
         if data_dc is None:
             self.__buffer_dc = None
@@ -972,51 +791,47 @@ class IncohInt(Operation):
         data_spc = self.__buffer_spc
         data_cspc = self.__buffer_cspc
         data_dc = self.__buffer_dc
-        data_diffcspc = self.__buffer_diffcspc
         n = self.__profIndex
 
         self.__buffer_spc = 0
         self.__buffer_cspc = 0
         self.__buffer_dc = 0
-        self.__buffer_diffcspc = 0
         self.__profIndex = 0
 
-        return data_spc, data_cspc, data_diffcspc, data_dc, n
+        return data_spc, data_cspc, data_dc, n
 
     def byProfiles(self, *args):
 
         self.__dataReady = False
         avgdata_spc = None
         avgdata_cspc = None
-        avgdata_diffcspc = None
         avgdata_dc = None
 
         self.putData(*args)
 
         if self.__profIndex == self.n:
 
-            avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc, n = self.pushData()
+            avgdata_spc, avgdata_cspc, avgdata_dc, n = self.pushData()
             self.n = n
             self.__dataReady = True
 
-        return avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc
+        return avgdata_spc, avgdata_cspc, avgdata_dc
 
     def byTime(self, datatime, *args):
 
         self.__dataReady = False
         avgdata_spc = None
         avgdata_cspc = None
-        avgdata_diffcspc = None
         avgdata_dc = None
 
         self.putData(*args)
 
         if (datatime - self.__initime) >= self.__integrationtime:
-            avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc, n = self.pushData()
+            avgdata_spc, avgdata_cspc, avgdata_dc, n = self.pushData()
             self.n = n
             self.__dataReady = True
 
-        return avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc
+        return avgdata_spc, avgdata_cspc, avgdata_dc
 
     def integrate(self, datatime, *args):
 
@@ -1024,20 +839,18 @@ class IncohInt(Operation):
             self.__initime = datatime
 
         if self.__byTime:
-            avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc = self.byTime(
+            avgdata_spc, avgdata_cspc, avgdata_dc = self.byTime(
                 datatime, *args)
         else:
-            avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc = self.byProfiles(*args)
+            avgdata_spc, avgdata_cspc, avgdata_dc = self.byProfiles(*args)
 
         if not self.__dataReady:
-            return None, None, None, None, None
+            return None, None, None, None
 
-        return self.__initime, avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc
+        return self.__initime, avgdata_spc, avgdata_cspc, avgdata_dc
 
     def run(self, dataOut, n=None, timeInterval=None, overlapping=False):
-
         if n == 1:
-            dataOut.VelRange = dataOut.getVelRange(0)
             return dataOut
         
         dataOut.flagNoData = True
@@ -1046,51 +859,40 @@ class IncohInt(Operation):
             self.setup(n, timeInterval, overlapping)
             self.isConfig = True
 
-        avgdatatime, avgdata_spc, avgdata_cspc, avgdata_diffcspc, avgdata_dc = self.integrate(dataOut.utctime,
-                                                                                              dataOut.data_spc,
-                                                                                              dataOut.data_cspc,
-                                                                                              dataOut.data_dc)
-        
+        avgdatatime, avgdata_spc, avgdata_cspc, avgdata_dc = self.integrate(dataOut.utctime,
+                                                                            dataOut.data_spc,
+                                                                            dataOut.data_cspc,
+                                                                            dataOut.data_dc)
+
         if self.__dataReady:
 
             dataOut.data_spc = avgdata_spc
             dataOut.data_cspc = avgdata_cspc
-            dataOut.data_diffcspc = avgdata_diffcspc
-            dataOut.data_dc = avgdata_dc  
-            dataOut.nDiffIncohInt = dataOut.nIncohInt
-            dataOut.nIncohInt *= self.n           
-            if self.__FirstBlock:
-                dataOut.nDiffIncohInt *= (self.n - 1)
-                self.__FirstBlock = False
-            else:
-                dataOut.nDiffIncohInt *= self.n
-            
+            dataOut.data_dc = avgdata_dc            
+            dataOut.nIncohInt *= self.n
             dataOut.utctime = avgdatatime
             dataOut.flagNoData = False
-
-            dataOut.VelRange = dataOut.getVelRange(0)
-            dataOut.FreqRange = dataOut.getFreqRange(0)/1000. #kHz
 
         return dataOut
 
 class dopplerFlip(Operation):
        
-    def run(self, dataOut, chann = 2):
+    def run(self, dataOut):
         # arreglo 1: (num_chan, num_profiles, num_heights)
         self.dataOut = dataOut 
         # JULIA-oblicua, indice 2
         # arreglo 2: (num_profiles, num_heights)
-        jspectra = self.dataOut.data_spc[chann]
+        jspectra = self.dataOut.data_spc[2]
         jspectra_tmp = numpy.zeros(jspectra.shape)
         num_profiles = jspectra.shape[0]
         freq_dc = int(num_profiles / 2)
         # Flip con for
         for j in range(num_profiles):
-            jspectra_tmp[num_profiles - j - 1] = jspectra[j]
+            jspectra_tmp[num_profiles-j-1]= jspectra[j]
         # Intercambio perfil de DC con perfil inmediato anterior
-        jspectra_tmp[freq_dc - 1] = jspectra[freq_dc - 1]
-        jspectra_tmp[freq_dc] = jspectra[freq_dc]
+        jspectra_tmp[freq_dc-1]= jspectra[freq_dc-1]
+        jspectra_tmp[freq_dc]= jspectra[freq_dc]
         # canal modificado es re-escrito en el arreglo de canales
-        self.dataOut.data_spc[chann] = jspectra_tmp
+        self.dataOut.data_spc[2] = jspectra_tmp
 
         return self.dataOut
