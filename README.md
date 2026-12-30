@@ -42,7 +42,7 @@ conda install -c conda-forge pyqt=5
 ## Example
 Here you can find an script to read Voltage data (.r), applies coherent integration, spectra processing, incoherent integration and plot self-spectra, RTI & Noise:
 
-```
+```python
 #!/usr/bin/env python
 '''
 Created on Jun 2, 2026
