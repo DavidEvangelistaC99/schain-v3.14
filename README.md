@@ -15,8 +15,7 @@ data.
 
 ### From source
 
-First, ensure that you have the above-listed dependencies installed, then <mark>clone
-the repository</mark> and follow next steps:
+First, ensure that you have the above-listed dependencies installed, then follow next steps:
 
 ```
 git clone (url) (name)
@@ -24,6 +23,7 @@ git fetch origin
 git switch --track origin/meteors
 ```
 
+In meteors branch:
 
 ```
 conda create -n meteors python=3.6
