@@ -55,7 +55,7 @@ Here you can find an script to read Voltage data (.r) for Meteors processing. Ap
 from schainpy.controller import Project
 
 '''
-Oblique and perpendicular Meteors experiment, April 2026
+Oblique and perpendicular Meteors experiment
 '''
 
 #Code for experiment 
