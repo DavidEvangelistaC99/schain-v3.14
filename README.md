@@ -32,9 +32,11 @@ Next:
 ```
 pip install "click<8.2"
 pip install zmq
-pip install matplotlib
 pip install scipy
 pip install digital_rf==2.6.7
+pip install matplotlib
+pip install pyqtgraph
+conda install -c conda-forge pyqt=5
 ```
 
 ## Example
